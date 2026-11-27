@@ -1,0 +1,29 @@
+/* Simple text pages (Privacy, Support). Same colours and fonts as the home page. */
+@font-face{font-family:Fraunces;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/fraunces-700.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/inter-400.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/inter-600.woff2) format("woff2")}
+
+:root{color-scheme:dark;--dusk:#3A3049;--cream:#F2E8D6;--gold:#FFC46B;--lilac:#CDBFDA;--line:rgba(242,232,214,.18)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--dusk);color:var(--cream);font:17px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+
+main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:max(40px,8vh) max(20px,env(safe-area-inset-right)) 56px max(20px,env(safe-area-inset-left))}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font:700 20px Fraunces,Georgia,serif}
+.brand svg{width:34px;height:34px;border-radius:9px}
+
+.policy h1{margin:56px 0 0;font:700 clamp(36px,7vw,52px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.01em;text-wrap:balance}
+.policy h2{margin:44px 0 0;font:700 24px/1.2 Fraunces,Georgia,serif}
+.policy h3{margin:28px 0 0;font-size:17px;font-weight:600;line-height:1.4}
+.policy h3+p{margin-top:6px}
+.policy p,.policy li{color:#E8DDEB}
+.policy p{margin:12px 0 0;max-width:38em}
+.policy ul{margin:12px 0 0;padding-left:1.2em;max-width:38em}
+.policy li+li{margin-top:6px}
+.policy strong{color:var(--cream);font-weight:600}
+.policy .effective{margin-top:12px;color:var(--lilac);font-size:15px}
+
+footer{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:center;padding:28px 20px max(40px,env(safe-area-inset-bottom));background:#1A1626;font-size:14px;color:var(--lilac)}
+footer a{text-decoration:none}footer a:hover{text-decoration:underline}
