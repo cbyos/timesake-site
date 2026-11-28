@@ -7,9 +7,24 @@ const easeOut=x=>{x=clamp(x);return 1-Math.pow(1-x,3);};
 const backOut=x=>{x=clamp(x);const c1=1.4,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
 const seg=(t,a,b)=>(t-a)/(b-a);
 const lerp=(a,b,k)=>a+(b-a)*k;
-const set=(el,o)=>{for(const k in o)el.setAttribute(k,o[k]);};
+// Attribute writes skip values that haven't changed, so resting scenes cost almost nothing per frame.
+const set=(el,o)=>{const c=el.__a||(el.__a={});for(const k in o){const v=String(o[k]);if(c[k]!==v){c[k]=v;el.setAttribute(k,v);}}};
+const sa=(el,k,v)=>set(el,{[k]:v});
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const progress=el=>{const r=el.getBoundingClientRect();return clamp(-r.top/Math.max(1,el.offsetHeight-innerHeight));};
+/* Layout cache: section positions are measured once, and again after a resize or font load,
+   instead of every frame. */
+let L=null;
+const pins=[...document.querySelectorAll('.pin')].map(sec=>({sec,stage:sec.querySelector('.stage'),y:null}));
+function measure(){L=new Map();for(const el of document.querySelectorAll('section'))L.set(el,{top:el.offsetTop,h:el.offsetHeight});for(const p of pins)p.sh=p.stage.offsetHeight;}
+const lay=el=>{if(!L)measure();return L.get(el);};
+const relayout=()=>{L=null;for(const p of pins)p.y=null;};
+const progress=el=>{const b=lay(el);return clamp((scrollY-b.top)/Math.max(1,b.h-innerHeight));};
+const near=(el,m=200)=>{const b=lay(el);return scrollY+innerHeight>b.top-m&&scrollY<b.top+b.h+m;};
+/* Pinned scenes are held in place by the animation loop (not CSS position:sticky). iPhone Safari
+   paints a frozen colour behind its status bar and address bar when a sticky panel touches them;
+   with ordinary content it shows the page itself, so the hero's picture can run on behind the bars.
+   This runs in the same frame as the stepped scroll, so the two never drift apart. */
+function pinStages(){for(const p of pins){const b=lay(p.sec),y=Math.round(Math.max(0,Math.min(scrollY-b.top,b.h-p.sh)));if(p.y!==y){p.y=y;p.stage.style.transform=`translate3d(0,${y}px,0)`;}}}
 
 /* ---------- HERO: port of setT from timesake-welcome.html ---------- */
 const hero=$('hero'), hsvg=$('heroSvg');
@@ -20,42 +35,47 @@ const mdashes=$('mdashes'), MD=5; for(let i=0;i<MD;i++) mdashes.appendChild(docu
 const CROP={x:380,y:350,w:320}, TILE={x:240,y:520,w:600};
 const Z0=1.9, Z1=3.9;
 const T_COPY=Z1-0.2, T_HINT=Z1+0.9, T_PULSE=Z1+1.2, T_SEAM=Z1+2.7, T_DRAG=Z1+3.3, T_DRAG_END=Z1+4.3, T_EXPAND=Z1+4.2, T_EXPAND_END=Z1+5.2;
-let vb={x:0,y:0,w:1080,h:1920};
+let vb={x:0,y:0,w:1080,h:1920}, xb=vb;
+// The hero SVG runs BLEED px past the top and bottom of the screen (see #heroSvg in site.css), so on
+// iPhone its picture shows behind the status bar and address bar. vb is the on-screen area as before;
+// xb is vb plus the bleed, used for backgrounds that should fill everything.
+const BLEED=160;
 function layoutHero(){
-  const a=innerWidth/innerHeight;
+  const H=hero.querySelector('.stage').offsetHeight||innerHeight, a=innerWidth/H;
   const w=Math.max(1080,1920*a), h=Math.max(1920,1080/a);
   vb={x:540-w/2,y:960-h/2,w,h};
-  hsvg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-  for(const id of ['bgR','surround','maskBg','vbgR']) set($(id),{x:vb.x,y:vb.y,width:vb.w,height:vb.h});
-  set($('hole'),{x:vb.x,y:vb.y,width:vb.w,height:vb.h});
+  const bu=BLEED*h/H; xb={x:vb.x,y:vb.y-bu,w:vb.w,h:vb.h+2*bu};
+  sa(hsvg,'viewBox',`${xb.x} ${xb.y} ${xb.w} ${xb.h}`);
+  for(const id of ['bgR','surround','maskBg','vbgR']) set($(id),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
+  set($('hole'),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
 }
-function fadeMove(id,t,a,b,dx,dy,fn){const k=(fn||easeOut)(seg(t,a,b));const el=$(id);el.setAttribute('opacity',clamp(seg(t,a,a+(b-a)*.6)).toFixed(3));el.setAttribute('transform',`translate(${(1-k)*dx},${(1-k)*dy})`);}
+function fadeMove(id,t,a,b,dx,dy,fn){const k=(fn||easeOut)(seg(t,a,b));const el=$(id);sa(el,'opacity',clamp(seg(t,a,a+(b-a)*.6)).toFixed(3));sa(el,'transform',`translate(${(1-k)*dx},${(1-k)*dy})`);}
 let tapAt=-9;
 function heroFrame(t,a){
   fadeMove('pillarL',t,0,.55,-260,0); fadeMove('pillarR',t,0,.55,260,0);
   fadeMove('dash',t,.15,.70,0,380); fadeMove('head',t,.25,.80,0,-420);
   fadeMove('sky',t,.35,.95,0,0); fadeMove('ground',t,.55,1.05,0,90);
-  {const k=easeOut(seg(t,.70,1.25)),r=$('road');r.setAttribute('opacity',clamp(seg(t,.70,.95)).toFixed(3));r.setAttribute('transform',`translate(0,1560) scale(1,${(0.2+0.8*k).toFixed(4)}) translate(0,-1560)`);}
+  {const k=easeOut(seg(t,.70,1.25)),r=$('road');sa(r,'opacity',clamp(seg(t,.70,.95)).toFixed(3));sa(r,'transform',`translate(0,1560) scale(1,${(0.2+0.8*k).toFixed(4)}) translate(0,-1560)`);}
   fadeMove('mirror',t,.85,1.55,0,-520,backOut);
   [...stars.children].forEach((c,i)=>{const[x,y,r,st]=starData[i];const al=easeOut(seg(t,st,st+.5));const tw=.75+.25*Math.sin(a*5+i*1.7);set(c,{cx:x,cy:y,r,opacity:(al*tw*.85).toFixed(3)});});
-  $('moon').setAttribute('opacity',(.9*easeOut(seg(t,1.2,1.9))).toFixed(3));
+  sa($('moon'),'opacity',(.9*easeOut(seg(t,1.2,1.9))).toFixed(3));
   const da=clamp(seg(t,1.0,1.4));
   [...dashes.children].forEach((d,i)=>{const s=((i/ND)+a*.32)%1;const y=1180+330*s*s,w=3+13*s*s,h=6+70*s*s*s+18*s;set(d,{x:540-w/2,y,width:w,height:h,rx:w/2,opacity:(clamp(s*6)*da).toFixed(3)});});
   const k=ease(seg(t,Z0,Z1));
   const ma=clamp(seg(t,1.3,1.6))*(1-clamp(seg(t,Z1-.6,Z1)));
   [...mdashes.children].forEach((d,i)=>{const s=(((i/MD)-a*.38)%1+1)%1;const y=539.3+150*s*s,w=2+9*s*s,h=3+30*s*s*s+8*s;set(d,{x:540-w/2,y,width:w,height:h,rx:w/2,opacity:(.55*clamp(s*5)*ma).toFixed(3)});});
-  $('glare').setAttribute('transform',`translate(${-320+1250*easeOut(seg(t,1.5,2.4))},0)`);
-  $('sun').setAttribute('cy',(539.3+46*(1-ease(seg(t,Z0-.2,Z1)))).toFixed(2));
+  sa($('glare'),'transform',`translate(${-320+1250*easeOut(seg(t,1.5,2.4))},0)`);
+  sa($('sun'),'cy',(539.3+46*(1-ease(seg(t,Z0-.2,Z1)))).toFixed(2));
   const s=Math.exp(lerp(0,Math.log(TILE.w/CROP.w),k));
   const cx=lerp(540,CROP.x+CROP.w/2,k), cy=lerp(960,CROP.y+CROP.w/2,k), py=lerp(960,TILE.y+TILE.w/2,k);
-  $('cam').setAttribute('transform',`translate(540,${py}) scale(${s}) translate(${-cx},${-cy})`);
-  if(t>=Z1) set($('holeR'),{width:0,height:0}); else set($('holeR'),{x:lerp(vb.x,TILE.x,k),y:lerp(vb.y,TILE.y,k),width:lerp(vb.w,TILE.w,k),height:lerp(vb.h,TILE.w,k),rx:lerp(0,135,k)});
+  sa($('cam'),'transform',`translate(540,${py}) scale(${s}) translate(${-cx},${-cy})`);
+  if(t>=Z1) set($('holeR'),{width:0,height:0}); else set($('holeR'),{x:lerp(xb.x,TILE.x,k),y:lerp(xb.y,TILE.y,k),width:lerp(xb.w,TILE.w,k),height:lerp(xb.h,TILE.w,k),rx:lerp(0,135,k)});
   const out=1-easeOut(seg(t,T_DRAG,T_DRAG+.4));
   const wa=easeOut(seg(t,T_COPY,T_COPY+.7));
-  $('word').setAttribute('opacity',(wa*out).toFixed(3)); $('word').setAttribute('transform',`translate(0,${(1-wa)*24})`);
-  $('tag').setAttribute('opacity',(.9*easeOut(seg(t,T_HINT,T_HINT+.6))*out).toFixed(3));
+  sa($('word'),'opacity',(wa*out).toFixed(3)); sa($('word'),'transform',`translate(0,${(1-wa)*24})`);
+  sa($('tag'),'opacity',(.9*easeOut(seg(t,T_HINT,T_HINT+.6))*out).toFixed(3));
   const landed=t>=Z1;
-  $('cam').setAttribute('opacity',landed?0:1);
+  sa($('cam'),'opacity',landed?0:1);
   // sun pulse: repeats every 2.5s while waiting, as in the app
   const waiting=t>=T_PULSE&&t<T_SEAM;
   [['ring',0],['ring2',.6]].forEach(([id,off])=>{const p=((a-off)%2.5+2.5)%2.5/.9;const on=waiting&&p<=1&&!reduce;set($(id),{opacity:on?(.7*(1-p)).toFixed(3):0,r:(70+60*easeOut(p)).toFixed(1)});});
@@ -63,15 +83,15 @@ function heroFrame(t,a){
   $('sunhit').style.display=(landed&&t<T_SEAM)?'':'none';
   const sg=easeOut(seg(t,T_SEAM,T_SEAM+.5)), top=lerp(875,520,sg);
   for(const id of ['seamGlow','seamCore']) set($(id),{y:top.toFixed(1),height:Math.max(0,875-top).toFixed(1)});
-  $('seam').setAttribute('opacity',(clamp(seg(t,T_SEAM,T_SEAM+.15))*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8)))).toFixed(3));
+  sa($('seam'),'opacity',(clamp(seg(t,T_SEAM,T_SEAM+.15))*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8)))).toFixed(3));
   const sp=ease(seg(t,T_DRAG+.1,T_DRAG_END+.2)), tx=Math.max(620,vb.w/2+340);
-  const closed=landed&&sp<=0.001; $('whole').setAttribute('opacity',closed?1:0); $('halves').setAttribute('opacity',landed&&!closed?1:0);
-  $('hl').setAttribute('transform',`translate(${(-tx*sp).toFixed(1)},0) rotate(${(-7*sp).toFixed(2)} 240 820)`);
-  $('hr').setAttribute('transform',`translate(${(tx*sp).toFixed(1)},0) rotate(${(7*sp).toFixed(2)} 840 820)`);
-  $('video').setAttribute('opacity',sp>0.001?1:0);   // hidden until the curtains part, so nothing peeks round the icon's edges
+  const closed=landed&&sp<=0.001; sa($('whole'),'opacity',closed?1:0); sa($('halves'),'opacity',landed&&!closed?1:0);
+  sa($('hl'),'transform',`translate(${(-tx*sp).toFixed(1)},0) rotate(${(-7*sp).toFixed(2)} 240 820)`);
+  sa($('hr'),'transform',`translate(${(tx*sp).toFixed(1)},0) rotate(${(7*sp).toFixed(2)} 840 820)`);
+  sa($('video'),'opacity',sp>0.001?1:0);   // hidden until the curtains part, so nothing peeks round the icon's edges
   const ex=ease(seg(t,T_EXPAND,T_EXPAND_END));
-  set($('vrect'),{x:lerp(240,vb.x,ex),y:lerp(520,vb.y,ex),width:lerp(600,vb.w,ex),height:lerp(600,vb.h,ex),rx:lerp(135,0,ex)});
-  $('caption').setAttribute('opacity',easeOut(seg(t,T_EXPAND_END-.3,T_EXPAND_END+.3)).toFixed(3));
+  set($('vrect'),{x:lerp(240,xb.x,ex),y:lerp(520,xb.y,ex),width:lerp(600,xb.w,ex),height:lerp(600,xb.h,ex),rx:lerp(135,0,ex)});
+  sa($('caption'),'opacity',easeOut(seg(t,T_EXPAND_END-.3,T_EXPAND_END+.3)).toFixed(3));
 }
 // scroll position -> timeline time (the build plays by itself on load)
 const MAP=[[0,1.8],[.26,Z1],[.40,Z1+2.4],[.43,T_SEAM],[.50,T_DRAG],[.92,T_EXPAND_END+.3],[1,T_EXPAND_END+.3]];
@@ -156,9 +176,9 @@ function towerFrame(){
   if(n!==lastLit){
     for(let k=0;k<24;k++) $('s'+k).classList.toggle('lit',k<n);
     $('count').firstChild.nodeValue=n;
-    if(n>0){const[x,y]=ring[(n-1)%12];const z=(n-1)*.5+.5;const[sx,sy]=P(U,x+.5,y+.5,z).split(',').map(Number);token.setAttribute('transform',`translate(${sx},${sy-8})`);$('s'+(n-1)).appendChild(token);token.style.display='';}
+    if(n>0){const[x,y]=ring[(n-1)%12];const z=(n-1)*.5+.5;const[sx,sy]=P(U,x+.5,y+.5,z).split(',').map(Number);sa(token,'transform',`translate(${sx},${sy-8})`);$('s'+(n-1)).appendChild(token);token.style.display='';}
     else token.style.display='none';
-    $('topSun').setAttribute('opacity',n>=24?1:0);
+    sa($('topSun'),'opacity',n>=24?1:0);
     $('count').lastChild.textContent=n>=24?"of 24. That’s today’s feed.":'of 24';
     lastLit=n;
   }
@@ -173,17 +193,17 @@ function tsDraw(a){
   set($('tsRing'),{opacity:pul&&p<=1?(.7*(1-p)).toFixed(3):0,r:(70+60*easeOut(p)).toFixed(1)});
   const sg=tsState==='sealed'?0:easeOut((a-armAt)/.5), top=lerp(875,520,sg);
   for(const id of ['tsSeamG','tsSeamC']) set($(id),{y:top.toFixed(1),height:Math.max(0,875-top).toFixed(1)});
-  $('tsSeam').setAttribute('opacity',tsState==='sealed'?0:(1-clamp(tsProg*2.5)).toFixed(3));
+  sa($('tsSeam'),'opacity',tsState==='sealed'?0:(1-clamp(tsProg*2.5)).toFixed(3));
   const tp=(a-armAt)/.5; set($('tsTap'),{opacity:tp>=0&&tp<=1?(.9*(1-tp)).toFixed(3):0,r:(46+50*easeOut(clamp(tp))).toFixed(1)});
   const sp=ease(tsProg);
   const tsOpen=tsProg>0.001||tsEx>0;
-  $('tsBehind').setAttribute('opacity',tsOpen?1:0); $('tsWhole').setAttribute('opacity',tsOpen?0:1);
-  for(const id of ['tsl','tsr']) $(id).setAttribute('opacity',tsOpen?1:0);
-  $('tsl').setAttribute('transform',`translate(${-620*sp},0) rotate(${-7*sp} 240 820)`);
-  $('tsr').setAttribute('transform',`translate(${620*sp},0) rotate(${7*sp} 840 820)`);
+  sa($('tsBehind'),'opacity',tsOpen?1:0); sa($('tsWhole'),'opacity',tsOpen?0:1);
+  for(const id of ['tsl','tsr']) sa($(id),'opacity',tsOpen?1:0);
+  sa($('tsl'),'transform',`translate(${-620*sp},0) rotate(${-7*sp} 240 820)`);
+  sa($('tsr'),'transform',`translate(${620*sp},0) rotate(${7*sp} 840 820)`);
   const ex=ease(tsEx);
   set($('trect'),{x:lerp(240,200,ex),y:lerp(520,480,ex),width:lerp(600,680,ex),height:lerp(600,680,ex),rx:lerp(135,36,ex)});
-  $('tsCap').setAttribute('opacity',easeOut((tsEx-.6)/.4).toFixed(3));
+  sa($('tsCap'),'opacity',easeOut((tsEx-.6)/.4).toFixed(3));
   tsPhotoDraw(a);
 }
 /* Egypt picture: once open, the taller figure raises a camera, the flash fires, the camera comes down.
@@ -199,7 +219,7 @@ function tsPhotoDraw(a){
   set($('tsCam'),{transform:`translate(${cx.toFixed(1)},${cy.toFixed(1)})`,opacity:clamp(up*4).toFixed(3)});
   const f=u>=1.7?seg(u,1.7,2.05):1;                                     // the flash
   set($('tsFlash'),{cx:(cx+20).toFixed(1),cy:(cy-5).toFixed(1),r:(10+80*easeOut(f)).toFixed(1),opacity:f<1?(1-f).toFixed(3):0});
-  $('tsWash').setAttribute('opacity',u>=1.7?(.4*(1-easeOut(seg(u,1.7,2.2)))).toFixed(3):0);
+  sa($('tsWash'),'opacity',u>=1.7?(.4*(1-easeOut(seg(u,1.7,2.2)))).toFixed(3):0);
 }
 const hint=t=>$('tsHint').textContent=t;
 function arm(){if(tsState!=='sealed')return;tsState='armed';armAt=clock;ts.classList.add('armed');hint('Now swipe up along the line');}
@@ -235,15 +255,17 @@ $('isles').innerHTML=isl;
 const byName=n=>people.find(p=>p.n===n);
 function arcPath(A,B){const pts=[];for(let i=0;i<=40;i++){const u=i/40;pts.push(pt(lerp(A.x,B.x,u),lerp(A.y,B.y,u),roofTop+1.2+4.5*Math.sin(Math.PI*u)));}return pts;}
 const legs=[[byName('Mum'),byName('You'),.08,.5],[byName('You'),byName('Sam'),.6,.92]].map(([A,B,s,e])=>({pts:arcPath(A,B),s,e}));
+let lastCP=-1;
 function circleFrame(){
   const p=progress($('circle'));
+  if(p===lastCP)return; lastCP=p;
   const leg=p<.55?legs[0]:legs[1], u=ease(seg(p,leg.s,leg.e));
   const d='M'+leg.pts.map(q=>q.join(',')).join(' L');
-  const trail=$('trail'); trail.setAttribute('d',d); trail.setAttribute('stroke-dasharray',`${u} 1`);
+  const trail=$('trail'); sa(trail,'d',d); sa(trail,'stroke-dasharray',`${u} 1`);
   const q=leg.pts[Math.round(u*40)];
-  $('drop').setAttribute('transform',`translate(${q[0]},${q[1]})`);
-  $('drop').setAttribute('opacity',(u>0&&u<1)?1:0);
-  $('banner').setAttribute('opacity',clamp(seg(p,.5,.54))*(1-clamp(seg(p,.6,.64))));
+  sa($('drop'),'transform',`translate(${q[0]},${q[1]})`);
+  sa($('drop'),'opacity',(u>0&&u<1)?1:0);
+  sa($('banner'),'opacity',clamp(seg(p,.5,.54))*(1-clamp(seg(p,.6,.64))));
 }
 
 /* ---------- PROMISES ---------- */
@@ -259,17 +281,17 @@ $('promises').innerHTML=[
 const cs=$('ctaStars'); cs.innerHTML=Array.from({length:40},(_,i)=>`<circle cx="${(i*373)%1440}" cy="${(i*197)%560}" r="${1+(i%3)*.6}" opacity="${.3+(i%4)*.15}"/>`).join('');
 const cd=$('ctaDash'); for(let i=0;i<6;i++) cd.appendChild(document.createElementNS(NS,'rect'));
 // an occasional shooting star: one every 8s, from a different spot each time (kept near the middle so phones see it too)
-const ctaShoot=document.createElementNS(NS,'g'); ctaShoot.setAttribute('opacity',0);
+const ctaShoot=document.createElementNS(NS,'g'); sa(ctaShoot,'opacity',0);
 ctaShoot.innerHTML=`<path d="M0 0 L-150 -75" stroke="#FFF6E6" stroke-width="2" stroke-linecap="round" opacity=".5"/><path d="M0 0 L-56 -28" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle r="3.5" fill="#fff"/>`;
 cs.after(ctaShoot);
 // (the top ~170 units of this sky sit above the screen at the final stop, so they start lower)
 const shotFrom=[[600,240],[980,220],[260,270],[1060,300],[420,320]];
 function ctaFrame(a){[...cd.children].forEach((d,i)=>{const s=((i/6)+a*.25)%1;const y=700+200*s*s,w=3+16*s*s,h=4+40*s*s*s+10*s;set(d,{x:720-w/2,y,width:w,height:h,rx:w/2,opacity:clamp(s*6).toFixed(3)});});
   const n=Math.floor((a-3)/8), u=((a-3)%8)/.9;
-  if(reduce||a<3||u>1){ctaShoot.setAttribute('opacity',0);return;}
+  if(reduce||a<3||u>1){sa(ctaShoot,'opacity',0);return;}
   const[x0,y0]=shotFrom[n%shotFrom.length], k=u*u;
-  ctaShoot.setAttribute('transform',`translate(${(x0+380*k).toFixed(1)},${(y0+190*k).toFixed(1)})`);
-  ctaShoot.setAttribute('opacity',Math.min(clamp(u/.12),1-clamp((u-.5)/.5)).toFixed(3));
+  sa(ctaShoot,'transform',`translate(${(x0+380*k).toFixed(1)},${(y0+190*k).toFixed(1)})`);
+  sa(ctaShoot,'opacity',Math.min(clamp(u/.12),1-clamp((u-.5)/.5)).toFixed(3));
 }
 
 
@@ -310,8 +332,11 @@ addEventListener('wheel',e=>{
   step(d);gDir=d;consumed=true;
 },{passive:false});
 addEventListener('touchstart',e=>{ty=(e.touches.length===1&&!e.target.closest('#ts.armed'))?e.touches[0].clientY:null;},{passive:true});
-addEventListener('touchmove',e=>{if(ty!==null)e.preventDefault();},{passive:false});
-addEventListener('touchend',e=>{if(ty===null)return;const dy=ty-e.changedTouches[0].clientY,d=dy>0?1:-1;ty=null;if(Math.abs(dy)>24&&(!scrollAnim||d!==animDir))step(d);},{passive:true});
+// The glide starts as soon as the finger has moved 24px (not when it lifts), so the page answers the
+// swipe straight away. Still one stop per gesture; a reverse swipe mid-glide turns it around.
+addEventListener('touchmove',e=>{if(ty===null)return;e.preventDefault();const dy=ty-e.touches[0].clientY,d=dy>0?1:-1;
+  if(Math.abs(dy)>24){ty=null;if(!scrollAnim||d!==animDir)step(d);}},{passive:false});
+addEventListener('touchend',()=>{ty=null;},{passive:true});
 addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea,select'))return;
   let d=0;const k=e.key;
@@ -328,26 +353,59 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',
 }));
 
 /* bokeh drift behind the hook line */
-const bok=[...document.querySelectorAll('#video .bk')].map((c,i)=>({c,x:+c.getAttribute('cx'),y:+c.getAttribute('cy'),r:+c.getAttribute('r'),ax:[160,-140,-180,150,120][i],ay:[-120,110,-90,-140,130][i],px:[9,7,11,10,8][i],py:[12,9,8,13,10][i],ph:i*1.9}));
+// Each circle is drawn with a radial gradient shaped like a Gaussian blur (stdDeviation 30) instead of
+// a live blur filter: the same soft look, but iPhone Safari doesn't have to re-blur the scene every frame.
+const SIG=30, bok=[...document.querySelectorAll('#video .bk')].map((c,i)=>{
+  const r=+c.getAttribute('r'), R=r+2*SIG, g=document.createElementNS(NS,'radialGradient');
+  g.id='bkg'+i;
+  g.innerHTML=[[-2,.98],[-1,.84],[0,.5],[1,.16],[2,0]].map(([k,o])=>`<stop offset="${Math.max(0,(r+k*SIG)/R).toFixed(3)}" stop-color="${c.getAttribute('fill')}" stop-opacity="${o}"/>`).join('');
+  hsvg.querySelector('defs').appendChild(g); c.setAttribute('fill',`url(#bkg${i})`);
+  return {c,x:+c.getAttribute('cx'),y:+c.getAttribute('cy'),r,ax:[160,-140,-180,150,120][i],ay:[-120,110,-90,-140,130][i],px:[9,7,11,10,8][i],py:[12,9,8,13,10][i],ph:i*1.9};});
 function bokehFrame(a){for(const b of bok){const sx=Math.sin(a*2*Math.PI/b.px+b.ph),sy=Math.sin(a*2*Math.PI/b.py+b.ph*1.3);
-  set(b.c,{cx:(b.x+b.ax*sx).toFixed(1),cy:(b.y+b.ay*sy).toFixed(1),r:(b.r*(1+.18*Math.sin(a*.7+b.ph))).toFixed(1),opacity:(.75+.25*Math.sin(a*.9+b.ph*2)).toFixed(3)});}}
+  set(b.c,{cx:(b.x+b.ax*sx).toFixed(1),cy:(b.y+b.ay*sy).toFixed(1),r:(b.r*(1+.18*Math.sin(a*.7+b.ph))+2*SIG).toFixed(1),opacity:(.75+.25*Math.sin(a*.9+b.ph*2)).toFixed(3)});}}
+/* ---------- phone layouts ---------- */
+const narrow=matchMedia('(max-width:820px)');
+function fitPhoneLayouts(){
+  // Feed: the text area is as tall as its longest step, so the phone below gets exactly the space left.
+  const box=$('feedSteps'); box.style.minHeight='';
+  if(narrow.matches) box.style.minHeight=Math.max(...steps.map(s=>s.offsetHeight))+'px';
+  // Timesake card: as large as fits on screen under its text, up to the usual 360px.
+  const w=ts.parentNode; w.style.maxWidth='';
+  if(narrow.matches){
+    const rest=$('timesake').offsetHeight-ts.getBoundingClientRect().height;   // everything in the section except the card
+    w.style.maxWidth=Math.max(140,Math.min(360,innerHeight-rest))+'px';
+  }
+  relayout();
+}
+fitPhoneLayouts();
+addEventListener('resize',fitPhoneLayouts); addEventListener('load',fitPhoneLayouts); document.fonts.ready.then(fitPhoneLayouts);
+
 /* ---------- loop ---------- */
 let clock=0, t0=performance.now(), autoT=reduce?1.8:0;
-layoutHero(); addEventListener('resize',layoutHero);
+layoutHero();
+addEventListener('resize',()=>{relayout();layoutHero();});
+addEventListener('load',relayout); document.fonts.ready.then(relayout);
+addEventListener('scroll',pinStages,{passive:true});   // native scrolling (scrollbar, find in page)
 function frame(now){
   clock=(now-t0)/1000;
   if(scrollAnim){const k=clamp((now-scrollAnim.t0)/scrollAnim.dur);scrollTo(0,lerp(scrollAnim.y0,scrollAnim.y1,ease(k)));if(k>=1)scrollAnim=null;}
+  pinStages();
   if(autoT<1.8) autoT=Math.min(1.8,clock);
-  const p=progress(hero), st=scrollT(p);
-  const t=autoT<1.8&&p<.005?autoT:Math.max(st,autoT<1.8?st:1.8);
   const a=reduce?0:clock;
-  heroFrame(t,a);
-  if(t>T_DRAG) bokehFrame(a);
-  $('cue').style.opacity=(autoT>=1.6&&p<.03)?1:0;
-  $('cue2').style.opacity=p>.95?1:0;   // on the bokeh page, once the hook line has settled
-  feedFrame(); towerFrame(); circleFrame(); ctaFrame(a);
+  if(near(hero)){   // scenes that are off-screen aren't redrawn
+    const p=progress(hero), st=scrollT(p);
+    const t=autoT<1.8&&p<.005?autoT:Math.max(st,autoT<1.8?st:1.8);
+    heroFrame(t,a);
+    if(t>T_DRAG) bokehFrame(a);
+    $('cue').style.opacity=(autoT>=1.6&&p<.03)?1:0;
+    $('cue2').style.opacity=p>.95?1:0;   // on the bokeh page, once the hook line has settled
+  }
+  feed.classList.toggle('off',!near(feed));
+  feedFrame(); towerFrame();
+  if(near($('circle'))) circleFrame();
+  if(near($('cta'))) ctaFrame(a);
   if(anim) anim.step(now);
-  tsDraw(clock);
+  if(near($('timesake'))) tsDraw(clock);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

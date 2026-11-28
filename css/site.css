@@ -11,7 +11,7 @@
 :root{color-scheme:dark;--dusk:#3A3049;--night:#1D2350;--ink:#1E1C26;--cream:#F2E8D6;--sun:#FFF2D4;--gold:#FFC46B;--coral:#F28F66;--berry:#7A3559;--lilac:#CDBFDA;--rose:#E39A86}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{scroll-behavior:auto}
+html{scroll-behavior:auto;background:#1A1626}   /* the footer colour: what iPhone Safari shows below the last slide */
 body{margin:0;background:var(--dusk);color:var(--cream);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
 h2{font-size:clamp(34px,4.6vw,52px)}
@@ -32,11 +32,14 @@ a{color:inherit}
 
 /* pinned scenes */
 .pin{position:relative}
-.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+/* Each stage is held in place by pinStages() in js/site.js (not position:sticky: see the note there). */
+.stage{position:absolute;top:0;left:0;right:0;height:100vh;height:100svh;overflow:hidden;will-change:transform}
 
 /* hero */
-#hero{height:440vh;background:#0B0A10}
-#heroSvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hero{height:440vh;background:#0B0A10;z-index:1}   /* above the feed, so the hero's extra strip covers the feed's top edge */
+/* the hero picture runs 160px past the top and bottom (BLEED in site.js), behind the iPhone's status bar and address bar */
+#hero .stage{overflow:visible}
+#heroSvg{position:absolute;left:0;top:-160px;width:100%;height:calc(100% + 320px);display:block}
 #cue,#cue2{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);font-size:14px;color:var(--lilac);text-align:center;opacity:0;transition:opacity .6s}
 #cue i,#cue2 i{display:block;width:2px;height:34px;margin:8px auto 0;background:linear-gradient(var(--lilac),transparent);animation:drip 1.8s ease-in-out infinite}
 @keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
@@ -136,6 +139,8 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
 .lean{transform-origin:320px 640px;animation:lean 9s ease-in-out infinite}
 @keyframes out{0%,41%{opacity:1}44%,95%{opacity:0}97%,100%{opacity:1}}
 .flames{animation:out 9s linear infinite}
+/* scenes you can't see are paused: posts not on the phone's screen, and the whole feed while it's off-screen */
+.post:not(.play) .sc *,#feed.off .sc *{animation-play-state:paused}
 /* birthday post: waits at the start (candles lit, kid off to the side) until its post is shown */
 .post:not(.play) :is(.kid,.lean,.flames,.breath,.smoke){animation:none}
 .post:not(.play) .kid{transform:translateX(260px)}
@@ -154,9 +159,20 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
   .step p{font-size:15px}
   .phoneWrap,.fig{order:1}
   .fig{height:52vh}
-  .phone{width:min(240px,30vh)}
-  #timesake .split{grid-template-rows:auto}
+  /* the phone takes whatever height is left under the text, up to its usual size, so it's never cut off */
+  .phoneWrap{display:flex;align-items:center;justify-content:center;align-self:stretch;min-height:0}
+  .phone{flex:none;width:auto;height:min(100%,520px)}
+  #timesake .split{grid-template-rows:auto;padding-bottom:0}
+  #timesake{padding-bottom:24px}   /* text, card and hint fill one screen (the card is sized to fit by fitPhoneLayouts) */
   .count{font-size:44px;margin-top:10px}
   .dots{margin-top:14px}
+  /* promises: a 2 x 2 grid like the desktop row, so all four fit on one screen */
+  #promise{padding:76px 20px 40px}
+  #promise>p{font-size:15px}
+  .grid{grid-template-columns:1fr 1fr;gap:22px 18px;margin-top:30px}
+  .grid div{padding-top:14px}
+  .grid svg{width:26px;height:26px;margin-bottom:6px}
+  .grid h3{font-size:17px}
+  .grid p{font-size:13.5px;line-height:1.45;margin-top:.5em}
 }
 @media (prefers-reduced-motion:reduce){.step,.strip{transition:none}#cue i,#cue2 i{animation:none}}
