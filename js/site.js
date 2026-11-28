@@ -384,6 +384,13 @@ function fitPhoneLayouts(){
     if(r.height>limit-textBottom){phone.style.width='auto';phone.style.height=(limit-textBottom)+'px';r=phone.getBoundingClientRect();}
     if(r.bottom>limit) wrap.style.transform=`translateY(${-(r.bottom-limit)}px)`;
   }
+  // The step dots run vertically, centred in the gap to the left of the phone.
+  const dots=$('feedDots'); dots.style.left=dots.style.top='';
+  if(narrow.matches){
+    const st=feed.querySelector('.stage').getBoundingClientRect(), pr=phone.getBoundingClientRect(), dr=dots.getBoundingClientRect();
+    dots.style.left=Math.round((pr.left-st.left)/2-dr.width/2)+'px';
+    dots.style.top=Math.round(pr.top-st.top+pr.height/2-dr.height/2)+'px';
+  }
   // Timesake card: as large as fits on screen under its text, up to the usual 360px.
   const w=ts.parentNode; w.style.maxWidth='';
   if(narrow.matches){
