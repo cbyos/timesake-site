@@ -70,11 +70,11 @@ function heroFrame(t,a){
   sa($('moon'),'opacity',(.9*easeOut(seg(t,1.2,1.9))).toFixed(3));
   const da=clamp(seg(t,1.0,1.4));
   [...dashes.children].forEach((d,i)=>{const s=((i/ND)+a*.32)%1;const y=1180+330*s*s,w=3+13*s*s,h=6+70*s*s*s+18*s;set(d,{x:540-w/2,y,width:w,height:h,rx:w/2,opacity:(clamp(s*6)*da).toFixed(3)});});
-  const k=ease(seg(t,Z0,Z1));
+  const k=easeSoft(seg(t,Z0,Z1));
   const ma=clamp(seg(t,1.3,1.6))*(1-clamp(seg(t,Z1-.6,Z1)));
   [...mdashes.children].forEach((d,i)=>{const s=(((i/MD)-a*.38)%1+1)%1;const y=539.3+150*s*s,w=2+9*s*s,h=3+30*s*s*s+8*s;set(d,{x:540-w/2,y,width:w,height:h,rx:w/2,opacity:(.55*clamp(s*5)*ma).toFixed(3)});});
   sa($('glare'),'transform',`translate(${-320+1250*easeOut(seg(t,1.5,2.4))},0)`);
-  sa($('sun'),'cy',(539.3+46*(1-ease(seg(t,Z0-.2,Z1)))).toFixed(2));
+  sa($('sun'),'cy',(539.3+46*(1-easeSoft(seg(t,Z0-.2,Z1)))).toFixed(2));
   const s=Math.exp(lerp(0,Math.log(TILE.w/CROP.w),k));
   const cx=lerp(540,CROP.x+CROP.w/2,k), cy=lerp(960,CROP.y+CROP.w/2,k), py=lerp(960,TILE.y+TILE.w/2,k);
   sa($('cam'),'transform',`translate(540,${py}) scale(${s}) translate(${-cx},${-cy})`);
@@ -105,7 +105,7 @@ function heroFrame(t,a){
 // scroll position -> timeline time (the build plays by itself on load)
 const MAP=[[0,1.8],[.26,Z1],[.40,Z1+2.4],[.43,T_SEAM],[.50,T_DRAG],[.92,T_EXPAND_END+.3],[1,T_EXPAND_END+.3]];
 function scrollT(p){for(let i=1;i<MAP.length;i++){if(p<=MAP[i][0]){const[a0,t0]=MAP[i-1],[a1,t1]=MAP[i];return lerp(t0,t1,(p-a0)/(a1-a0));}}return MAP[MAP.length-1][1];}
-// the unzip glide (sun tap or scroll to the end of the hero): slow and soft, so it feels unhurried
+// the hero's two big glides (dashboard -> icon, and the unzip): slow and soft, so they feel unhurried
 const UNZIP_GLIDE=4.2;
 const openHero=()=>{tapAt=clock;$('sunhit').blur();goTo(hero.offsetTop+hero.offsetHeight-innerHeight,UNZIP_GLIDE,easeSoft);};
 $('sunhit').addEventListener('click',openHero);
@@ -313,7 +313,7 @@ function stops(){
   const vh=innerHeight,max=document.documentElement.scrollHeight-vh,out=[];
   const pinned=(el,ps)=>{const top=el.offsetTop,len=el.offsetHeight-vh;ps.forEach(([p,d,fn,back])=>out.push({y:top+len*p,d,fn,back}));};
   const flow=el=>{const top=el.offsetTop,h=el.offsetHeight;if(h<=vh)out.push({y:top-(vh-h)/2,d:1.1});else{for(let y=top;y<top+h-vh-40;y+=vh*.8)out.push({y,d:1});out.push({y:top+h-vh,d:1});}};
-  pinned(hero,[[0,1],[.40,2.4],[1,UNZIP_GLIDE,easeSoft,2.6]]);
+  pinned(hero,[[0,1],[.40,UNZIP_GLIDE,easeSoft,2.4],[1,UNZIP_GLIDE,easeSoft,2.6]]);
   pinned(feed,[[.125,1.2],[.375,.9],[.625,.9],[.875,.9]]);
   pinned($('finite'),[[0,1.1],[1,3.2]]);
   flow($('timesake'));
