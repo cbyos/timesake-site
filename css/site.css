@@ -120,7 +120,6 @@ a{color:inherit}
 #beta input{flex:1 1 140px;min-width:0;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:rgba(242,232,214,.12);box-shadow:inset 0 0 0 1.5px rgba(242,232,214,.45);color:var(--cream);font:16px Inter,sans-serif}   /* 16px stops iPhone zooming in on focus */
 #beta input::placeholder{color:rgba(242,232,214,.65)}
 #beta input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--gold)}
-#beta .trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 #beta button[disabled]{opacity:.6;cursor:default}
 #cta .note{margin-top:14px}
 #cta .note a{color:inherit}
