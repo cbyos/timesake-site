@@ -239,7 +239,16 @@
  <div class="in">
   <h2>For old times’ sake.</h2>
   <p>Timesake is in beta on iPhone. Try it before it reaches the App Store.</p>
-  <div class="row"><a class="btn" href="#cta">Join the TestFlight beta</a></div> </div>
+  <!-- Beta sign-up: posts to Formspree only when submitted (no scripts or requests load before then).
+       Form: "Timesake Beta" in Christian's Formspree account. -->
+  <form id="beta" class="row" action="https://formspree.io/f/mvkanbgq" method="POST">
+   <input type="text" name="name" placeholder="Your name" autocomplete="name" aria-label="Your name" required maxlength="80">
+   <input type="email" name="email" placeholder="Email address" autocomplete="email" aria-label="Email address" required maxlength="120">
+   <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" class="trap">
+   <button class="btn" type="submit">Join the beta</button>
+  </form>
+  <p class="note" id="betaNote">Used only to send your TestFlight invite. <a href="/privacy/#beta">Privacy</a></p>
+ </div>
 </section>
 <footer><span>© 2026 Christian Bell-Young</span><a href="/privacy/">Privacy</a><a href="/support/">Support</a></footer>
 
