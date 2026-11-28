@@ -20,7 +20,11 @@ const pins=[...document.querySelectorAll('.pin')].map(sec=>({sec,stage:sec.query
 function measure(){L=new Map();for(const el of document.querySelectorAll('section'))L.set(el,{top:el.offsetTop,h:el.offsetHeight});for(const p of pins)p.sh=p.stage.offsetHeight;L.max=document.documentElement.scrollHeight-innerHeight;}
 const lay=el=>{if(!L)measure();return L.get(el);};
 const relayout=()=>{L=null;for(const p of pins)p.y=null;};
-const progress=el=>{const b=lay(el);return clamp((scrollY-b.top)/Math.max(1,b.h-innerHeight));};
+// During a glide, scenes follow the glide's exact position (glideY), not scrollY: Safari rounds scrolling to
+// whole pixels, so at the slow start and end of a glide scrollY moves in uneven 0/1/2px steps and the
+// animation stutters. Pinned stages still follow the real scrollY, so they stay perfectly still.
+let glideY=null;
+const progress=el=>{const b=lay(el);return clamp(((glideY??scrollY)-b.top)/Math.max(1,b.h-innerHeight));};
 const near=(el,m=200)=>{const b=lay(el);return scrollY+innerHeight>b.top-m&&scrollY<b.top+b.h+m;};
 /* Pinned scenes are held in place by the animation loop (not CSS position:sticky). iPhone Safari
    paints a frozen colour behind its status bar and address bar when a sticky panel touches them;
@@ -38,6 +42,19 @@ const dashes=$('dashes'), ND=6; for(let i=0;i<ND;i++) dashes.appendChild(documen
 const mdashes=$('mdashes'), MD=5; for(let i=0;i<MD;i++) mdashes.appendChild(document.createElementNS(NS,'rect'));
 const CROP={x:380,y:350,w:320}, TILE={x:240,y:520,w:600};
 const Z0=1.9, Z1=3.9;
+/* The mirror's soft shadow (a pill blurred with stdDeviation 22, opacity .28) is built from stacked pills,
+   each a little smaller, whose opacities add up to the same Gaussian fade. A live feGaussianBlur inside the
+   zooming camera made Safari re-blur it in software on every frame of the dashboard-to-icon zoom. */
+{const SD=22,R=2.4*SD,N=18,A=.28,g=$('mshadow');
+  const Phi=x=>{const t=1/(1+.3275911*Math.abs(x)/Math.SQRT2),e=1-t*(.254829592+t*(-.284496736+t*(1.421413741+t*(-1.453152027+t*1.061405429))))*Math.exp(-x*x/2);return .5*(1+Math.sign(x)*e);};
+  let prev=0;
+  for(let j=0;j<=N;j++){const o=R-j*2*R/N, T=j<N?A*Phi(-(o-R/N)/SD):A, op=1-(1-T)/(1-prev); prev=T;
+    const r=document.createElementNS(NS,'rect');
+    set(r,{x:170-o,y:470-o,width:800+2*o,height:300+2*o,rx:150+o,opacity:op.toFixed(4)}); g.appendChild(r);}
+}
+// The dusk surround with the icon-shaped hole cut out, as one even-odd path (cheaper than an SVG mask).
+const rrect=(x,y,w,h,r)=>{r=Math.min(r,w/2,h/2);const f=v=>v.toFixed(2);
+  return `M${f(x+r)} ${f(y)}H${f(x+w-r)}A${f(r)} ${f(r)} 0 0 1 ${f(x+w)} ${f(y+r)}V${f(y+h-r)}A${f(r)} ${f(r)} 0 0 1 ${f(x+w-r)} ${f(y+h)}H${f(x+r)}A${f(r)} ${f(r)} 0 0 1 ${f(x)} ${f(y+h-r)}V${f(y+r)}A${f(r)} ${f(r)} 0 0 1 ${f(x+r)} ${f(y)}Z`;};
 const T_COPY=Z1-0.2, T_HINT=Z1+0.9, T_PULSE=Z1+1.2, T_SEAM=Z1+2.7, T_DRAG=Z1+3.3, T_DRAG_END=Z1+4.3, T_EXPAND=Z1+4.2, T_EXPAND_END=Z1+5.2;
 let vb={x:0,y:0,w:1080,h:1920}, xb=vb;
 // The hero SVG runs BLEED px past the top and bottom of the screen (see #heroSvg in site.css), so on
@@ -55,8 +72,7 @@ function layoutHero(){
   const dx=Math.max(0,(w-1080)/2*.8);
   sa($('pillarL').firstElementChild,'points',`-3000,360 ${170-dx},410 ${50-dx},1560 -3000,1560`);
   sa($('pillarR').firstElementChild,'points',`4080,360 ${910+dx},410 ${1030+dx},1560 4080,1560`);
-  for(const id of ['bgR','surround','maskBg','vbgR']) set($(id),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
-  set($('hole'),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
+  for(const id of ['bgR','vbgR']) set($(id),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
 }
 function fadeMove(id,t,a,b,dx,dy,fn){const k=(fn||easeOut)(seg(t,a,b));const el=$(id);sa(el,'opacity',clamp(seg(t,a,a+(b-a)*.6)).toFixed(3));sa(el,'transform',`translate(${(1-k)*dx},${(1-k)*dy})`);}
 let tapAt=-9;
@@ -78,7 +94,8 @@ function heroFrame(t,a){
   const s=Math.exp(lerp(0,Math.log(TILE.w/CROP.w),k));
   const cx=lerp(540,CROP.x+CROP.w/2,k), cy=lerp(960,CROP.y+CROP.w/2,k), py=lerp(960,TILE.y+TILE.w/2,k);
   sa($('cam'),'transform',`translate(540,${py}) scale(${s}) translate(${-cx},${-cy})`);
-  if(t>=Z1) set($('holeR'),{width:0,height:0}); else set($('holeR'),{x:lerp(xb.x,TILE.x,k),y:lerp(xb.y,TILE.y,k),width:lerp(xb.w,TILE.w,k),height:lerp(xb.h,TILE.w,k),rx:lerp(0,135,k)});
+  {const outer=`M${xb.x} ${xb.y}h${xb.w}v${xb.h}h${-xb.w}Z`;
+   sa($('surround'),'d',t>=Z1?outer:outer+rrect(lerp(xb.x,TILE.x,k),lerp(xb.y,TILE.y,k),lerp(xb.w,TILE.w,k),lerp(xb.h,TILE.w,k),lerp(0,135,k)));}
   const out=1-easeOut(seg(t,T_DRAG,T_DRAG+.4));
   const wa=easeOut(seg(t,T_COPY,T_COPY+.7));
   sa($('word'),'opacity',(wa*out).toFixed(3)); sa($('word'),'transform',`translate(0,${(1-wa)*24})`);
@@ -417,7 +434,8 @@ addEventListener('load',relayout); document.fonts.ready.then(relayout);
 addEventListener('scroll',pinStages,{passive:true});   // native scrolling (scrollbar, find in page)
 function frame(now){
   clock=(now-t0)/1000;
-  if(scrollAnim){const k=clamp((now-scrollAnim.t0)/scrollAnim.dur);scrollTo(0,lerp(scrollAnim.y0,scrollAnim.y1,scrollAnim.fn(k)));if(k>=1)scrollAnim=null;}
+  glideY=null;
+  if(scrollAnim){const k=clamp((now-scrollAnim.t0)/scrollAnim.dur),y=lerp(scrollAnim.y0,scrollAnim.y1,scrollAnim.fn(k));scrollTo(0,y);if(Math.abs(scrollY-y)<1.5)glideY=y;if(k>=1)scrollAnim=null;}
   pinStages();
   if(autoT<1.8) autoT=Math.min(1.8,clock);
   const a=reduce?0:clock;
