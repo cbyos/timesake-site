@@ -15,7 +15,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
    instead of every frame. */
 let L=null;
 const pins=[...document.querySelectorAll('.pin')].map(sec=>({sec,stage:sec.querySelector('.stage'),y:null}));
-function measure(){L=new Map();for(const el of document.querySelectorAll('section'))L.set(el,{top:el.offsetTop,h:el.offsetHeight});for(const p of pins)p.sh=p.stage.offsetHeight;}
+function measure(){L=new Map();for(const el of document.querySelectorAll('section'))L.set(el,{top:el.offsetTop,h:el.offsetHeight});for(const p of pins)p.sh=p.stage.offsetHeight;L.max=document.documentElement.scrollHeight-innerHeight;}
 const lay=el=>{if(!L)measure();return L.get(el);};
 const relayout=()=>{L=null;for(const p of pins)p.y=null;};
 const progress=el=>{const b=lay(el);return clamp((scrollY-b.top)/Math.max(1,b.h-innerHeight));};
@@ -28,7 +28,9 @@ function pinStages(){for(const p of pins){const b=lay(p.sec),y=Math.round(Math.m
 
 /* ---------- HERO: port of setT from timesake-welcome.html ---------- */
 const hero=$('hero'), hsvg=$('heroSvg');
-const starData=[[120,560,3,1.0],[960,520,2.5,1.1],[210,860,2.5,1.2],[880,900,3,1.3],[700,830,2,1.4],[360,950,2,1.5],[1000,1010,2,1.6],[80,1040,2,1.7],[300,1080,1.8,1.8],[640,1010,1.6,1.9]];
+const starData=[[120,560,3,1.0],[960,520,2.5,1.1],[210,860,2.5,1.2],[880,900,3,1.3],[700,830,2,1.4],[360,950,2,1.5],[1000,1010,2,1.6],[80,1040,2,1.7],[300,1080,1.8,1.8],[640,1010,1.6,1.9],
+  // outside the phone's view (x < 0 or > 1080): only seen through the wider windscreen on landscape screens
+  [-380,600,2.5,1.15],[-760,880,2,1.35],[-1100,700,2.2,1.55],[-560,1040,1.8,1.75],[1460,580,2.5,1.25],[1840,900,2,1.45],[2200,680,2.2,1.65],[1640,1060,1.8,1.85]];
 const stars=$('stars'); starData.forEach(()=>stars.appendChild(document.createElementNS(NS,'circle')));
 const dashes=$('dashes'), ND=6; for(let i=0;i<ND;i++) dashes.appendChild(document.createElementNS(NS,'rect'));
 const mdashes=$('mdashes'), MD=5; for(let i=0;i<MD;i++) mdashes.appendChild(document.createElementNS(NS,'rect'));
@@ -46,6 +48,11 @@ function layoutHero(){
   vb={x:540-w/2,y:960-h/2,w,h};
   const bu=BLEED*h/H; xb={x:vb.x,y:vb.y-bu,w:vb.w,h:vb.h+2*bu};
   sa(hsvg,'viewBox',`${xb.x} ${xb.y} ${xb.w} ${xb.h}`);
+  // On screens wider than the phone's 9:16 view, the windscreen pillars move outwards (80% of the extra
+  // width), showing more sky and landscape either side of the road. On a phone dx is 0: nothing changes.
+  const dx=Math.max(0,(w-1080)/2*.8);
+  sa($('pillarL').firstElementChild,'points',`-3000,360 ${170-dx},410 ${50-dx},1560 -3000,1560`);
+  sa($('pillarR').firstElementChild,'points',`4080,360 ${910+dx},410 ${1030+dx},1560 4080,1560`);
   for(const id of ['bgR','surround','maskBg','vbgR']) set($(id),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
   set($('hole'),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
 }
@@ -366,9 +373,17 @@ function bokehFrame(a){for(const b of bok){const sx=Math.sin(a*2*Math.PI/b.px+b.
 /* ---------- phone layouts ---------- */
 const narrow=matchMedia('(max-width:820px)');
 function fitPhoneLayouts(){
-  // Feed: the text area is as tall as its longest step, so the phone below gets exactly the space left.
-  const box=$('feedSteps'); box.style.minHeight='';
-  if(narrow.matches) box.style.minHeight=Math.max(...steps.map(s=>s.offsetHeight))+'px';
+  // Feed: the phone keeps its usual size. If its bottom would sit behind the address bar, it's nudged
+  // up into the space under the text; it only shrinks if there's no room at all (very small phones).
+  const wrap=document.querySelector('#feed .phoneWrap'), phone=wrap.firstElementChild;
+  wrap.style.transform=''; phone.style.height=''; phone.style.width='';
+  if(narrow.matches){
+    const limit=feed.querySelector('.stage').getBoundingClientRect().bottom-16;
+    const textBottom=$('feedSteps').getBoundingClientRect().top+Math.max(...steps.map(s=>s.offsetHeight))+12;
+    let r=phone.getBoundingClientRect();
+    if(r.height>limit-textBottom){phone.style.width='auto';phone.style.height=(limit-textBottom)+'px';r=phone.getBoundingClientRect();}
+    if(r.bottom>limit) wrap.style.transform=`translateY(${-(r.bottom-limit)}px)`;
+  }
   // Timesake card: as large as fits on screen under its text, up to the usual 360px.
   const w=ts.parentNode; w.style.maxWidth='';
   if(narrow.matches){
@@ -381,6 +396,7 @@ fitPhoneLayouts();
 addEventListener('resize',fitPhoneLayouts); addEventListener('load',fitPhoneLayouts); document.fonts.ready.then(fitPhoneLayouts);
 
 /* ---------- loop ---------- */
+let edgeBg=null, coverV=null; const promise=$('promise');
 let clock=0, t0=performance.now(), autoT=reduce?1.8:0;
 layoutHero();
 addEventListener('resize',()=>{relayout();layoutHero();});
@@ -400,6 +416,12 @@ function frame(now){
     $('cue').style.opacity=(autoT>=1.6&&p<.03)?1:0;
     $('cue2').style.opacity=p>.95?1:0;   // on the bokeh page, once the hook line has settled
   }
+  // iPhone Safari fills the area above the page's top and below its end with the page background: cream at
+  // the very top (the car's ceiling), the footer's navy at the very end, dusk everywhere else.
+  {const b=lay(hero),c=scrollY<4?'#F2E8D6':scrollY>L.max-4?'#1A1626':'';if(c!==edgeBg){edgeBg=c;document.body.style.backgroundColor=c;}}
+  // Phones: a dusk strip below the promises hides the final slide's sky (behind the address bar) until you
+  // swipe on; it fades out over the first 150px of the glide.
+  if(narrow.matches&&near(promise)){const v=clamp(1-(scrollY-lay(promise).top)/150).toFixed(2);if(v!==coverV){coverV=v;promise.style.setProperty('--cover',v);}}
   feed.classList.toggle('off',!near(feed));
   feedFrame(); towerFrame();
   if(near($('circle'))) circleFrame();
