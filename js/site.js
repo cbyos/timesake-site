@@ -3,6 +3,8 @@ const NS='http://www.w3.org/2000/svg';
 const $=id=>document.getElementById(id);
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;};
+// sine ease: a gentle start and finish with a soft middle (peaks at half the speed of ease), used for the unzip
+const easeSoft=x=>{x=clamp(x);return (1-Math.cos(Math.PI*x))/2;};
 const easeOut=x=>{x=clamp(x);return 1-Math.pow(1-x,3);};
 const backOut=x=>{x=clamp(x);const c1=1.4,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
 const seg=(t,a,b)=>(t-a)/(b-a);
@@ -91,19 +93,21 @@ function heroFrame(t,a){
   const sg=easeOut(seg(t,T_SEAM,T_SEAM+.5)), top=lerp(875,520,sg);
   for(const id of ['seamGlow','seamCore']) set($(id),{y:top.toFixed(1),height:Math.max(0,875-top).toFixed(1)});
   sa($('seam'),'opacity',(clamp(seg(t,T_SEAM,T_SEAM+.15))*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8)))).toFixed(3));
-  const sp=ease(seg(t,T_DRAG+.1,T_DRAG_END+.2)), tx=Math.max(620,vb.w/2+340);
+  const sp=easeSoft(seg(t,T_DRAG+.1,T_DRAG_END+.2)), tx=Math.max(620,vb.w/2+340);
   const closed=landed&&sp<=0.001; sa($('whole'),'opacity',closed?1:0); sa($('halves'),'opacity',landed&&!closed?1:0);
   sa($('hl'),'transform',`translate(${(-tx*sp).toFixed(1)},0) rotate(${(-7*sp).toFixed(2)} 240 820)`);
   sa($('hr'),'transform',`translate(${(tx*sp).toFixed(1)},0) rotate(${(7*sp).toFixed(2)} 840 820)`);
   sa($('video'),'opacity',sp>0.001?1:0);   // hidden until the curtains part, so nothing peeks round the icon's edges
-  const ex=ease(seg(t,T_EXPAND,T_EXPAND_END));
+  const ex=easeSoft(seg(t,T_EXPAND,T_EXPAND_END));
   set($('vrect'),{x:lerp(240,xb.x,ex),y:lerp(520,xb.y,ex),width:lerp(600,xb.w,ex),height:lerp(600,xb.h,ex),rx:lerp(135,0,ex)});
   sa($('caption'),'opacity',easeOut(seg(t,T_EXPAND_END-.3,T_EXPAND_END+.3)).toFixed(3));
 }
 // scroll position -> timeline time (the build plays by itself on load)
 const MAP=[[0,1.8],[.26,Z1],[.40,Z1+2.4],[.43,T_SEAM],[.50,T_DRAG],[.92,T_EXPAND_END+.3],[1,T_EXPAND_END+.3]];
 function scrollT(p){for(let i=1;i<MAP.length;i++){if(p<=MAP[i][0]){const[a0,t0]=MAP[i-1],[a1,t1]=MAP[i];return lerp(t0,t1,(p-a0)/(a1-a0));}}return MAP[MAP.length-1][1];}
-const openHero=()=>{tapAt=clock;$('sunhit').blur();goTo(hero.offsetTop+hero.offsetHeight-innerHeight,2.6);};
+// the unzip glide (sun tap or scroll to the end of the hero): slow and soft, so it feels unhurried
+const UNZIP_GLIDE=4.2;
+const openHero=()=>{tapAt=clock;$('sunhit').blur();goTo(hero.offsetTop+hero.offsetHeight-innerHeight,UNZIP_GLIDE,easeSoft);};
 $('sunhit').addEventListener('click',openHero);
 $('sunhit').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openHero();}});
 
@@ -304,25 +308,25 @@ function ctaFrame(a){[...cd.children].forEach((d,i)=>{const s=((i/6)+a*.25)%1;co
 
 /* ---------- stepped scrolling: every gesture glides to the next stop ---------- */
 let scrollAnim=null;
-function goTo(y,d){scrollAnim={y0:scrollY,y1:Math.max(0,Math.min(y,document.documentElement.scrollHeight-innerHeight)),t0:performance.now(),dur:(reduce?.35:d)*1000};}
+function goTo(y,d,fn){scrollAnim={fn:fn||ease,y0:scrollY,y1:Math.max(0,Math.min(y,document.documentElement.scrollHeight-innerHeight)),t0:performance.now(),dur:(reduce?.35:d)*1000};}
 function stops(){
   const vh=innerHeight,max=document.documentElement.scrollHeight-vh,out=[];
-  const pinned=(el,ps)=>{const top=el.offsetTop,len=el.offsetHeight-vh;ps.forEach(([p,d])=>out.push({y:top+len*p,d}));};
+  const pinned=(el,ps)=>{const top=el.offsetTop,len=el.offsetHeight-vh;ps.forEach(([p,d,fn,back])=>out.push({y:top+len*p,d,fn,back}));};
   const flow=el=>{const top=el.offsetTop,h=el.offsetHeight;if(h<=vh)out.push({y:top-(vh-h)/2,d:1.1});else{for(let y=top;y<top+h-vh-40;y+=vh*.8)out.push({y,d:1});out.push({y:top+h-vh,d:1});}};
-  pinned(hero,[[0,1],[.40,2.4],[1,2.6]]);
+  pinned(hero,[[0,1],[.40,2.4],[1,UNZIP_GLIDE,easeSoft,2.6]]);
   pinned(feed,[[.125,1.2],[.375,.9],[.625,.9],[.875,.9]]);
   pinned($('finite'),[[0,1.1],[1,3.2]]);
   flow($('timesake'));
   pinned($('circle'),[[0,1.1],[.55,2],[1,2]]);
   flow($('promise'));
   out.push({y:max,d:1.4});
-  return out.map(o=>({y:Math.round(Math.max(0,Math.min(max,o.y))),d:o.d})).sort((a,b)=>a.y-b.y).filter((o,i,a)=>!i||o.y-a[i-1].y>30);
+  return out.map(o=>({y:Math.round(Math.max(0,Math.min(max,o.y))),d:o.d,fn:o.fn,back:o.back})).sort((a,b)=>a.y-b.y).filter((o,i,a)=>!i||o.y-a[i-1].y>30);
 }
 function step(dir){
   const st=stops(),cur=scrollY;
   const here=st.reduce((b,o)=>Math.abs(o.y-cur)<Math.abs(b.y-cur)?o:b,st[0]);
   const target=dir>0?st.find(o=>o.y>cur+4):[...st].reverse().find(o=>o.y<cur-4);
-  if(target){goTo(target.y,dir>0?target.d:here.d);animDir=dir;}
+  if(target){goTo(target.y,dir>0?target.d:(here.back||here.d),dir>0?target.fn:undefined);animDir=dir;}
 }
 let lastWheel=0,lastAbs=0,gDir=0,animDir=0,consumed=false,ty=null;
 addEventListener('wheel',e=>{
@@ -384,11 +388,13 @@ function fitPhoneLayouts(){
     if(r.height>limit-textBottom){phone.style.width='auto';phone.style.height=(limit-textBottom)+'px';r=phone.getBoundingClientRect();}
     if(r.bottom>limit) wrap.style.transform=`translateY(${-(r.bottom-limit)}px)`;
   }
-  // The step dots run vertically, centred in the gap to the left of the phone.
+  // The step dots run vertically, level with the middle of the phone: on a phone, centred in the gap
+  // to its left; on wider screens, centred in the gap between the text and the phone.
   const dots=$('feedDots'); dots.style.left=dots.style.top='';
-  if(narrow.matches){
+  {
     const st=feed.querySelector('.stage').getBoundingClientRect(), pr=phone.getBoundingClientRect(), dr=dots.getBoundingClientRect();
-    dots.style.left=Math.round((pr.left-st.left)/2-dr.width/2)+'px';
+    const from=narrow.matches?st.left:$('feedSteps').getBoundingClientRect().right;
+    dots.style.left=Math.round((from+pr.left)/2-st.left-dr.width/2)+'px';
     dots.style.top=Math.round(pr.top-st.top+pr.height/2-dr.height/2)+'px';
   }
   // Timesake card: as large as fits on screen under its text, up to the usual 360px.
@@ -411,7 +417,7 @@ addEventListener('load',relayout); document.fonts.ready.then(relayout);
 addEventListener('scroll',pinStages,{passive:true});   // native scrolling (scrollbar, find in page)
 function frame(now){
   clock=(now-t0)/1000;
-  if(scrollAnim){const k=clamp((now-scrollAnim.t0)/scrollAnim.dur);scrollTo(0,lerp(scrollAnim.y0,scrollAnim.y1,ease(k)));if(k>=1)scrollAnim=null;}
+  if(scrollAnim){const k=clamp((now-scrollAnim.t0)/scrollAnim.dur);scrollTo(0,lerp(scrollAnim.y0,scrollAnim.y1,scrollAnim.fn(k)));if(k>=1)scrollAnim=null;}
   pinStages();
   if(autoT<1.8) autoT=Math.min(1.8,clock);
   const a=reduce?0:clock;
