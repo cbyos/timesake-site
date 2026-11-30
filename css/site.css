@@ -172,9 +172,12 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
   .phoneWrap,.fig{order:1}
   .fig{height:52vh}
   .phone{width:min(240px,30vh)}
-  /* feed: centred text */
-  #feed .step{text-align:center}
-  #feed .step p{margin-left:auto;margin-right:auto}
+  /* phones: all copy is centred, like "Your videos stay yours." */
+  .split h2,.split p,.step{text-align:center}
+  .split p{margin-left:auto;margin-right:auto}
+  .split .row{justify-content:center}
+  .count{text-align:center}
+  .grid div{text-align:center}
   #timesake .split{grid-template-rows:auto;padding-bottom:0}
   #timesake{padding-bottom:8px}   /* text, card and hint fill one screen (the card is sized to fit by fitPhoneLayouts) */
   #timesake .split{gap:12px}
