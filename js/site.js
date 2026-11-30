@@ -282,18 +282,24 @@ isl+=`<g id="drop"><circle r="16" fill="#FFC46B" filter="url(#glow2)"/><rect x="
 $('isles').innerHTML=isl;
 const byName=n=>people.find(p=>p.n===n);
 function arcPath(A,B){const pts=[];for(let i=0;i<=40;i++){const u=i/40;pts.push(pt(lerp(A.x,B.x,u),lerp(A.y,B.y,u),roofTop+1.2+4.5*Math.sin(Math.PI*u)));}return pts;}
-const legs=[[byName('Mum'),byName('You'),.08,.5],[byName('You'),byName('Sam'),.6,.92]].map(([A,B,s,e])=>({pts:arcPath(A,B),s,e}));
-let lastCP=-1;
+const legs=[[byName('Mum'),byName('You')],[byName('You'),byName('Sam')]].map(([A,B])=>({pts:arcPath(A,B)}));
+// The drops play in time, one per stop (like the feed), not scrubbed by scroll: Mum to You as the slide
+// arrives, You to Sam on the next scroll. Coming back the other way shows the finished drop straight away.
+const LEG_DUR=1.4;
+let cStage=-2, cAt=0, lastCK='';
 function circleFrame(){
-  const p=progress($('circle'));
-  if(p===lastCP)return; lastCP=p;
-  const leg=p<.55?legs[0]:legs[1], u=ease(seg(p,leg.s,leg.e));
-  const d='M'+leg.pts.map(q=>q.join(',')).join(' L');
-  const trail=$('trail'); sa(trail,'d',d); sa(trail,'stroke-dasharray',`${u} 1`);
+  const b=lay($('circle')), y=glideY??scrollY, p=progress($('circle'));
+  const k=y<b.top-innerHeight*.3?-1:p<.5?0:1;   // -1 until the slide is mostly on screen
+  if(k!==cStage){cAt=(k>cStage&&!reduce)?clock:-1e9;cStage=k;}
+  const t=clock-cAt, u=k<0?0:ease(clamp(t/LEG_DUR)), leg=legs[Math.max(0,k)];
+  const banner=k===0?clamp((t-LEG_DUR)/.3):k===1?1-clamp(t/.3):0;
+  const key=k+'|'+u+'|'+banner;
+  if(key===lastCK)return; lastCK=key;
+  const trail=$('trail'); sa(trail,'d','M'+leg.pts.map(q=>q.join(',')).join(' L')); sa(trail,'stroke-dasharray',`${u} 1`);
   const q=leg.pts[Math.round(u*40)];
   sa($('drop'),'transform',`translate(${q[0]},${q[1]})`);
   sa($('drop'),'opacity',(u>0&&u<1)?1:0);
-  sa($('banner'),'opacity',clamp(seg(p,.5,.54))*(1-clamp(seg(p,.6,.64))));
+  sa($('banner'),'opacity',banner);
 }
 
 /* ---------- PROMISES ---------- */
@@ -334,7 +340,7 @@ function stops(){
   pinned(feed,[[.125,1.2],[.375,.9],[.625,.9],[.875,.9]]);
   pinned($('finite'),[[0,1.1],[1,3.2]]);
   flow($('timesake'));
-  pinned($('circle'),[[0,1.1],[.55,2],[1,2]]);
+  pinned($('circle'),[[0,1.1],[1,1.1]]);
   flow($('promise'));
   out.push({y:max,d:1.4});
   return out.map(o=>({y:Math.round(Math.max(0,Math.min(max,o.y))),d:o.d,fn:o.fn,back:o.back})).sort((a,b)=>a.y-b.y).filter((o,i,a)=>!i||o.y-a[i-1].y>30);

@@ -98,7 +98,7 @@ a{color:inherit}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
 
 /* circle */
-#circle{height:300vh;background:linear-gradient(var(--night),var(--dusk) 70%)}
+#circle{height:200vh;background:linear-gradient(var(--night),var(--dusk) 70%)}
 
 /* promises */
 #promise{padding:clamp(80px,10vw,140px) max(5vw,20px);max-width:1240px;margin:0 auto}
