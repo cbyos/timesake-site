@@ -133,7 +133,12 @@ const MAP=[[0,1.8],[.26,Z1],[.40,Z1+2.4],[.43,T_SEAM],[.50,T_DRAG],[.92,T_EXPAND
 function scrollT(p){for(let i=1;i<MAP.length;i++){if(p<=MAP[i][0]){const[a0,t0]=MAP[i-1],[a1,t1]=MAP[i];return lerp(t0,t1,(p-a0)/(a1-a0));}}return MAP[MAP.length-1][1];}
 // the hero's two big glides (dashboard -> icon, and the unzip): slow and soft, so they feel unhurried
 const UNZIP_GLIDE=4.2;
-const openHero=()=>{$('sunhit').blur();goTo(hero.offsetTop+hero.offsetHeight-innerHeight,UNZIP_GLIDE,easeSoft);animDir=1;};
+// Once the sun is tapped, the line is already drawn, so the swipe skips the part of the scroll that only
+// draws it (slide 2 up to T_DRAG: nothing on screen changes there) and starts at speed, easing out:
+// the icon unzips the moment you swipe, and the bokeh still settles slowly.
+const easeOutSine=x=>Math.sin(Math.PI*clamp(x)/2);
+const heroAt=p=>hero.offsetTop+(hero.offsetHeight-innerHeight)*p;
+const openHero=()=>{$('sunhit').blur();goTo(heroAt(1),UNZIP_GLIDE,easeOutSine);scrollAnim.y0=Math.max(scrollY,heroAt(.50));animDir=1;};
 // Tap the sun: the line appears. Then a swipe up (touch, trackpad, wheel or arrow key: the normal next stop)
 // unzips. With a mouse you can also drag up from the sun; with the keyboard, Enter again opens it.
 const armHero=()=>{if(heroArmed)return;heroArmed=true;heroArmAt=tapAt=clock;};
@@ -365,6 +370,7 @@ function step(dir){
   const st=stops(),cur=scrollY;
   const here=st.reduce((b,o)=>Math.abs(o.y-cur)<Math.abs(b.y-cur)?o:b,st[0]);
   const target=dir>0?st.find(o=>o.y>cur+4):[...st].reverse().find(o=>o.y<cur-4);
+  if(target&&dir>0&&heroArmed&&Math.abs(target.y-heroAt(1))<2){openHero();return;}   // tapped sun: unzip straight away
   if(target){goTo(target.y,dir>0?target.d:(here.back||here.d),dir>0?target.fn:undefined);animDir=dir;}
 }
 let lastWheel=0,lastAbs=0,gDir=0,animDir=0,consumed=false,ty=null;
