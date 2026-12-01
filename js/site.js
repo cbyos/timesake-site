@@ -79,7 +79,7 @@ function layoutHero(){
   for(const id of ['bgR','vbgR']) set($(id),{x:xb.x,y:xb.y,width:xb.w,height:xb.h});
 }
 function fadeMove(id,t,a,b,dx,dy,fn){const k=(fn||easeOut)(seg(t,a,b));const el=$(id);sa(el,'opacity',clamp(seg(t,a,a+(b-a)*.6)).toFixed(3));sa(el,'transform',`translate(${(1-k)*dx},${(1-k)*dy})`);}
-let tapAt=-9;
+let tapAt=-9, heroArmed=false, heroArmAt=-9;
 function heroFrame(t,a){
   fadeMove('pillarL',t,0,.55,-260,0); fadeMove('pillarR',t,0,.55,260,0);
   fadeMove('dash',t,.15,.70,0,380); fadeMove('head',t,.25,.80,0,-420);
@@ -107,17 +107,18 @@ function heroFrame(t,a){
   const landed=t>=Z1;
   sa($('cam'),'opacity',landed?0:1);
   // sun pulse: repeats every 2.5s while waiting, as in the app
-  const waiting=t>=T_PULSE&&t<T_SEAM;
+  // Tapping the sun arms it (the pulse stops and the line draws up out of the sun); the next swipe up unzips.
+  // Leaving slide 2 either way (back up, or once the unzip has run) puts it back to pulsing.
+  if(heroArmed&&(t<T_PULSE-.2||t>=T_DRAG+.8)) heroArmed=false;
+  const waiting=t>=T_PULSE&&t<T_SEAM&&!heroArmed;
   [['ring',0],['ring2',.6]].forEach(([id,off])=>{const p=((a-off)%2.5+2.5)%2.5/.9;const on=waiting&&p<=1&&!reduce;set($(id),{opacity:on?(.7*(1-p)).toFixed(3):0,r:(70+60*easeOut(p)).toFixed(1)});});
   const tp=(a-tapAt)/.5; set($('tapring'),{opacity:tp>=0&&tp<=1?(.9*(1-tp)).toFixed(3):0,r:(46+50*easeOut(clamp(tp))).toFixed(1)});
   $('sunhit').style.display=(landed&&t<T_SEAM)?'':'none';
-  // While the sun waits (slide 2), its line keeps drawing itself up out of the sun, in time with the pulse,
-  // to show the swipe. Once you scroll on, the seam below takes over and the hint fades.
-  const hv=landed?clamp(seg(t,T_PULSE,T_PULSE+.4))*(1-clamp(seg(t,T_SEAM,T_SEAM+.3))):0;
-  const hu=((a%2.5)+2.5)%2.5, hg=reduce?1:easeOut(seg(hu,.2,1.1)), ho=reduce?1:1-clamp(seg(hu,1.7,2.3));
-  const sg=Math.max(easeOut(seg(t,T_SEAM,T_SEAM+.5)),hv>0?hg:0), top=lerp(875,520,sg);
+  // once armed, the line is already drawn, so the scroll's own seam doesn't redraw it from nothing
+  const hk=heroArmed?(reduce?1:easeOut((clock-heroArmAt)/.5)):0;
+  const sg=Math.max(easeOut(seg(t,T_SEAM,T_SEAM+.5)),hk), top=lerp(875,520,sg);
   for(const id of ['seamGlow','seamCore']) set($(id),{y:top.toFixed(1),height:Math.max(0,875-top).toFixed(1)});
-  sa($('seam'),'opacity',Math.max(clamp(seg(t,T_SEAM,T_SEAM+.15))*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8))),hv*ho).toFixed(3));
+  sa($('seam'),'opacity',(Math.max(clamp(seg(t,T_SEAM,T_SEAM+.15)),heroArmed?1:0)*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8)))).toFixed(3));
   const sp=easeSoft(seg(t,T_DRAG+.1,T_DRAG_END+.2)), tx=Math.max(620,vb.w/2+340);
   const closed=landed&&sp<=0.001; sa($('whole'),'opacity',closed?1:0); sa($('halves'),'opacity',landed&&!closed?1:0);
   sa($('hl'),'transform',`translate(${(-tx*sp).toFixed(1)},0) rotate(${(-7*sp).toFixed(2)} 240 820)`);
@@ -132,9 +133,16 @@ const MAP=[[0,1.8],[.26,Z1],[.40,Z1+2.4],[.43,T_SEAM],[.50,T_DRAG],[.92,T_EXPAND
 function scrollT(p){for(let i=1;i<MAP.length;i++){if(p<=MAP[i][0]){const[a0,t0]=MAP[i-1],[a1,t1]=MAP[i];return lerp(t0,t1,(p-a0)/(a1-a0));}}return MAP[MAP.length-1][1];}
 // the hero's two big glides (dashboard -> icon, and the unzip): slow and soft, so they feel unhurried
 const UNZIP_GLIDE=4.2;
-const openHero=()=>{tapAt=clock;$('sunhit').blur();goTo(hero.offsetTop+hero.offsetHeight-innerHeight,UNZIP_GLIDE,easeSoft);};
-$('sunhit').addEventListener('click',openHero);
-$('sunhit').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openHero();}});
+const openHero=()=>{$('sunhit').blur();goTo(hero.offsetTop+hero.offsetHeight-innerHeight,UNZIP_GLIDE,easeSoft);animDir=1;};
+// Tap the sun: the line appears. Then a swipe up (touch, trackpad, wheel or arrow key: the normal next stop)
+// unzips. With a mouse you can also drag up from the sun; with the keyboard, Enter again opens it.
+const armHero=()=>{if(heroArmed)return;heroArmed=true;heroArmAt=tapAt=clock;};
+$('sunhit').addEventListener('click',armHero);
+$('sunhit').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();heroArmed?openHero():armHero();}});
+{let my=null;
+  $('sunhit').addEventListener('pointerdown',e=>{my=e.pointerType==='mouse'?e.clientY:null;});
+  addEventListener('pointermove',e=>{if(my!==null&&heroArmed&&my-e.clientY>24){my=null;if(!scrollAnim)openHero();}});
+  addEventListener('pointerup',()=>{my=null;});}
 
 /* ---------- FEED ---------- */
 const rnd=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
