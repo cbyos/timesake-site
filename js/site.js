@@ -242,17 +242,23 @@ function tsDraw(a){
   set($('tsRing'),{opacity:pul&&p<=1?(.7*(1-p)).toFixed(3):0,r:(70+60*easeOut(p)).toFixed(1)});
   const sg=tsState==='sealed'?0:easeOut((a-armAt)/.5), top=lerp(875,520,sg);
   for(const id of ['tsSeamG','tsSeamC']) set($(id),{y:top.toFixed(1),height:Math.max(0,875-top).toFixed(1)});
-  sa($('tsSeam'),'opacity',tsState==='sealed'?0:(1-clamp(tsProg*2.5)).toFixed(3));
+  // Opening plays the very same unzip and expand as slide 2 (that slide's timeline, run against the clock),
+  // whatever the speed of the swipe that started it.
+  let sp=ease(tsProg), ex=ease(tsEx), capO=easeOut((tsEx-.6)/.4);
+  if(tsState==='opening'){
+    const t=scrollT(.5+.5*easeOutSine((a-tsOpenStart)/(reduce?.35:UNZIP_GLIDE)));
+    sp=easeSoft(seg(t,T_DRAG+.1,T_DRAG_END+.2)); ex=easeSoft(seg(t,T_EXPAND,T_EXPAND_END)); capO=easeOut(seg(t,T_EXPAND_END-.3,T_EXPAND_END+.3));
+    if(t>=T_EXPAND_END+.3) tsOpened();
+  }
+  sa($('tsSeam'),'opacity',tsState==='sealed'?0:(1-clamp(sp*2.5)).toFixed(3));
   const tp=(a-armAt)/.5; set($('tsTap'),{opacity:tp>=0&&tp<=1?(.9*(1-tp)).toFixed(3):0,r:(46+50*easeOut(clamp(tp))).toFixed(1)});
-  const sp=ease(tsProg);
-  const tsOpen=tsProg>0.001||tsEx>0;
+  const tsOpen=sp>0.001||ex>0;
   sa($('tsBehind'),'opacity',tsOpen?1:0); sa($('tsWhole'),'opacity',tsOpen?0:1);
   for(const id of ['tsl','tsr']) sa($(id),'opacity',tsOpen?1:0);
   sa($('tsl'),'transform',`translate(${-620*sp},0) rotate(${-7*sp} 240 820)`);
   sa($('tsr'),'transform',`translate(${620*sp},0) rotate(${7*sp} 840 820)`);
-  const ex=ease(tsEx);
   set($('trect'),{x:lerp(240,200,ex),y:lerp(520,480,ex),width:lerp(600,680,ex),height:lerp(600,680,ex),rx:lerp(135,36,ex)});
-  sa($('tsCap'),'opacity',easeOut((tsEx-.6)/.4).toFixed(3));
+  sa($('tsCap'),'opacity',capO.toFixed(3));
   tsPhotoDraw(a);
 }
 /* Egypt picture: once open, the taller figure raises a camera, the flash fires, the camera comes down.
@@ -273,13 +279,16 @@ function tsPhotoDraw(a){
 const hint=t=>$('tsHint').textContent=t;
 function arm(){if(tsState!=='sealed')return;tsState='armed';armAt=clock;ts.classList.add('armed');hint('Now swipe up along the line');}
 function tween(from,to,dur,fn,done){const t0=performance.now();anim={step(now){const k=clamp((now-t0)/dur);fn(lerp(from,to,ease(k)));if(k>=1){anim=null;done&&done();}}};}
-function finish(){tsState='opening';tween(tsProg,1,450,v=>tsProg=v,()=>tween(0,1,1000,v=>tsEx=v,()=>{tsState='open';openAt=clock;ts.classList.remove('armed');hint('July 2014. Twelve years ago.');$('tsReset').hidden=false;$('tsAuto').hidden=true;}));}
+let tsOpenStart=0;
+function finish(){if(tsState!=='armed')return;tsState='opening';tsOpenStart=clock;}
+function tsOpened(){tsState='open';tsProg=tsEx=1;openAt=clock;ts.classList.remove('armed');hint('July 2014. Twelve years ago.');$('tsReset').hidden=false;$('tsAuto').hidden=true;}
 const svgY=e=>{const pt=ts.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(ts.getScreenCTM().inverse()).y;};
 const svgX=e=>{const pt=ts.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(ts.getScreenCTM().inverse()).x;};
 $('tsSun').addEventListener('click',()=>arm());
-ts.addEventListener('pointerdown',e=>{if(tsState!=='armed'||Math.abs(svgX(e)-540)>140)return;drag={y0:svgY(e),t0:performance.now(),y:svgY(e)};ts.setPointerCapture(e.pointerId);});
-ts.addEventListener('pointermove',e=>{if(!drag)return;drag.y=svgY(e);tsProg=clamp((drag.y0-drag.y)/425);});
-ts.addEventListener('pointerup',()=>{if(!drag)return;const v=(drag.y0-drag.y)/(performance.now()-drag.t0);drag=null;if(tsProg>.4||v>1.2)finish();else tween(tsProg,0,350,x=>tsProg=x);});
+// A swipe up along the line (40 units, about 20px) starts the unzip; it doesn't follow the finger.
+ts.addEventListener('pointerdown',e=>{if(tsState!=='armed'||Math.abs(svgX(e)-540)>140)return;drag={y0:svgY(e)};ts.setPointerCapture(e.pointerId);});
+ts.addEventListener('pointermove',e=>{if(drag&&drag.y0-svgY(e)>40){drag=null;finish();}});
+ts.addEventListener('pointerup',()=>{drag=null;});
 $('tsAuto').addEventListener('click',()=>{if(tsState==='sealed')arm();setTimeout(finish,reduce?0:600);});
 $('tsReset').addEventListener('click',()=>{tsState='sealed';tsProg=0;tsEx=0;$('tsReset').hidden=true;$('tsAuto').hidden=false;hint('Tap the sun');});
 
