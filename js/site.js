@@ -24,7 +24,11 @@ const relayout=()=>{L=null;for(const p of pins)p.y=null;};
 // whole pixels, so at the slow start and end of a glide scrollY moves in uneven 0/1/2px steps and the
 // animation stutters. Pinned stages still follow the real scrollY, so they stay perfectly still.
 let glideY=null;
-const progress=el=>{const b=lay(el);return clamp(((glideY??scrollY)-b.top)/Math.max(1,b.h-innerHeight));};
+const progressAt=(el,y)=>{const b=lay(el);return clamp((y-b.top)/Math.max(1,b.h-innerHeight));};
+const progress=el=>progressAt(el,glideY??scrollY);
+// Where the page is heading: the end of the current glide, or where it is now. Pinned scenes that change in
+// steps (the feed, Inner Circle) follow this, so they change the moment you swipe, not halfway through.
+const aimY=()=>scrollAnim?scrollAnim.y1:(glideY??scrollY);
 const near=(el,m=200)=>{const b=lay(el);return scrollY+innerHeight>b.top-m&&scrollY<b.top+b.h+m;};
 /* Pinned scenes are held in place by the animation loop (not CSS position:sticky). iPhone Safari
    paints a frozen colour behind its status bar and address bar when a sticky panel touches them;
@@ -107,9 +111,13 @@ function heroFrame(t,a){
   [['ring',0],['ring2',.6]].forEach(([id,off])=>{const p=((a-off)%2.5+2.5)%2.5/.9;const on=waiting&&p<=1&&!reduce;set($(id),{opacity:on?(.7*(1-p)).toFixed(3):0,r:(70+60*easeOut(p)).toFixed(1)});});
   const tp=(a-tapAt)/.5; set($('tapring'),{opacity:tp>=0&&tp<=1?(.9*(1-tp)).toFixed(3):0,r:(46+50*easeOut(clamp(tp))).toFixed(1)});
   $('sunhit').style.display=(landed&&t<T_SEAM)?'':'none';
-  const sg=easeOut(seg(t,T_SEAM,T_SEAM+.5)), top=lerp(875,520,sg);
+  // While the sun waits (slide 2), its line keeps drawing itself up out of the sun, in time with the pulse,
+  // to show the swipe. Once you scroll on, the seam below takes over and the hint fades.
+  const hv=landed?clamp(seg(t,T_PULSE,T_PULSE+.4))*(1-clamp(seg(t,T_SEAM,T_SEAM+.3))):0;
+  const hu=((a%2.5)+2.5)%2.5, hg=reduce?1:easeOut(seg(hu,.2,1.1)), ho=reduce?1:1-clamp(seg(hu,1.7,2.3));
+  const sg=Math.max(easeOut(seg(t,T_SEAM,T_SEAM+.5)),hv>0?hg:0), top=lerp(875,520,sg);
   for(const id of ['seamGlow','seamCore']) set($(id),{y:top.toFixed(1),height:Math.max(0,875-top).toFixed(1)});
-  sa($('seam'),'opacity',(clamp(seg(t,T_SEAM,T_SEAM+.15))*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8)))).toFixed(3));
+  sa($('seam'),'opacity',Math.max(clamp(seg(t,T_SEAM,T_SEAM+.15))*(1-clamp(seg(t,T_DRAG+.3,T_DRAG+.8))),hv*ho).toFixed(3));
   const sp=easeSoft(seg(t,T_DRAG+.1,T_DRAG_END+.2)), tx=Math.max(620,vb.w/2+340);
   const closed=landed&&sp<=0.001; sa($('whole'),'opacity',closed?1:0); sa($('halves'),'opacity',landed&&!closed?1:0);
   sa($('hl'),'transform',`translate(${(-tx*sp).toFixed(1)},0) rotate(${(-7*sp).toFixed(2)} 240 820)`);
@@ -174,7 +182,7 @@ function playPost(st){
   });
 }
 function feedFrame(){
-  const st=Math.min(steps.length-1,Math.floor(progress(feed)*steps.length));
+  const st=Math.round(progressAt(feed,aimY())*(steps.length-1));
   if(st!==lastStep){$('strip').style.transform=`translateY(${-st*100}%)`;steps.forEach((s,k)=>s.classList.toggle('on',k===st));dots.forEach((d,k)=>d.classList.toggle('on',k===st));playPost(st);lastStep=st;}
 }
 
@@ -288,7 +296,7 @@ const legs=[[byName('Mum'),byName('You')],[byName('You'),byName('Sam')]].map(([A
 const LEG_DUR=1.4;
 let cStage=-2, cAt=0, lastCK='';
 function circleFrame(){
-  const b=lay($('circle')), y=glideY??scrollY, p=progress($('circle'));
+  const b=lay($('circle')), y=glideY??scrollY, p=progressAt($('circle'),aimY());
   const k=y<b.top-innerHeight*.3?-1:p<.5?0:1;   // -1 until the slide is mostly on screen
   if(k!==cStage){cAt=(k>cStage&&!reduce)?clock:-1e9;cStage=k;}
   const t=clock-cAt, u=k<0?0:ease(clamp(t/LEG_DUR)), leg=legs[Math.max(0,k)];
@@ -308,7 +316,7 @@ $('promises').innerHTML=[
  ['No Timesake servers','Your videos, faces and places are read on your iPhone. A video only leaves your iPhone when you drop it to your Inner Circle, through your own iCloud.'],
  ['No ads, no tracking','No data collection, nothing to sell you, and nobody else’s content slipped in.'],
  ['A feed that ends','24 moments a day, then it stops. No required streaks, no endless doom scrolling, no swiping addiction.'],
- ['Only your own life','No strangers, no unwanted algorithmic content, no noise. Every post is a moment you lived.']
+ ['Only your own life','No strangers, no unwanted algorithmic content, no noise. Every post is a moment you lived. Every post gives your memories new life.']
 ].map(([h,t])=>`<div>${sunGlyph}<h3>${h}</h3><p>${t}</p></div>`).join('');
 
 /* ---------- CTA road ---------- */
@@ -337,7 +345,8 @@ function stops(){
   const pinned=(el,ps)=>{const top=el.offsetTop,len=el.offsetHeight-vh;ps.forEach(([p,d,fn,back])=>out.push({y:top+len*p,d,fn,back}));};
   const flow=el=>{const top=el.offsetTop,h=el.offsetHeight;if(h<=vh)out.push({y:top-(vh-h)/2,d:1.1});else{for(let y=top;y<top+h-vh-40;y+=vh*.8)out.push({y,d:1});out.push({y:top+h-vh,d:1});}};
   pinned(hero,[[0,1],[.40,UNZIP_GLIDE,easeSoft,2.4],[1,UNZIP_GLIDE,easeSoft,2.6]]);
-  pinned(feed,[[.125,1.2],[.375,.9],[.625,.9],[.875,.9]]);
+  // first and last stops sit exactly where the feed meets its neighbours, so those slides ease all the way in and out
+  pinned(feed,[[0,1.2],[1/3,.9],[2/3,.9],[1,.9]]);
   pinned($('finite'),[[0,1.1],[1,3.2]]);
   flow($('timesake'));
   pinned($('circle'),[[0,1.1],[1,1.1]]);

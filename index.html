@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="fonts/fraunces-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=3">
+<link rel="stylesheet" href="css/site.css?v=4">
 </head>
 <body>
 
@@ -118,7 +118,7 @@
 <g id="seam" opacity="0"><rect id="seamGlow" x="526" width="28" rx="14" fill="#FFF6E0" opacity="0.35"/><rect id="seamCore" x="536" width="8" rx="4" fill="#FFF8EA"/></g>
 <circle id="tapring" cx="540" cy="875" r="46" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0"/>
 <g id="word" opacity="0"><text x="540" y="1270" text-anchor="middle" font-family="Fraunces" font-weight="700" font-size="74" fill="#F2E8D6" letter-spacing="-0.5">Welcome to Timesake</text></g>
-<text id="tag" x="540" y="1350" text-anchor="middle" font-family="Inter" font-size="36" fill="#CDBFDA" letter-spacing="1" opacity="0">Tap the sun, or keep scrolling</text>
+<text id="tag" x="540" y="1350" text-anchor="middle" font-family="Inter" font-size="36" fill="#CDBFDA" letter-spacing="1" opacity="0"><tspan x="540">Tap the sun and swipe up along</tspan><tspan x="540" dy="50">the sun’s line to continue</tspan></text>
 <circle id="sunhit" cx="540" cy="875" r="110" fill="transparent" style="display:none" tabindex="0" role="button" aria-label="Open Timesake"/>
  </svg>
  <div id="cue">Scroll to look back<i></i></div>
@@ -131,10 +131,10 @@
  <div class="stage"><div class="split">
   <div>
    <div class="steps" id="feedSteps">
-    <div class="step on"><h2>Your own life, in a feed.</h2><p>You’ve filmed thousands of videos, yet most sit in your camera roll as tiny thumbnails you never scroll back through. Timesake turns your videos into a daily “For You” feed: full screen, friendly and familiar. Swipe up and the next video moment from your past begins.</p></div>
+    <div class="step on"><h2>Your own life, in a feed.</h2><p>You’ve filmed thousands of videos, yet most sit in your camera roll as tiny thumbnails you never scroll back through. Timesake turns your videos into a daily “For You” feed: full screen, friendly and familiar. Swipe up and the next video from your life begins.</p></div>
     <div class="step"><h2>A new mix every morning.</h2><p>24 moments from your past, fresh each day. No infinite scroll, no slop, no doom. Watch it in one sitting, or dip in during the quiet bits of your day.</p></div>
     <div class="step"><h2>Every post knows when and where.</h2><p>Captions write themselves: how long ago, the month, and the town it was filmed in. Worked out on your iPhone, never sent anywhere.</p></div>
-    <div class="step"><h2>Heart, note, send.</h2><p>Familiar buttons with personal meanings. Favourite a moment, add a private note, or drop it to family.</p></div>
+    <div class="step"><h2>Heart, note, send.</h2><p>Familiar buttons with personal meanings. Favourite a moment, add a private note, or drop it to family members.</p></div>
    </div>
    <div class="dots" id="feedDots"><b class="on"></b><b></b><b></b><b></b></div>
   </div>
@@ -163,7 +163,7 @@
  <div class="split">
   <div>
    <h2>Once in a while, you find a Timesake.</h2>
-   <p>Every so often, something extra special turns up: a video from deep in your past that you’d forgotten was even on your phone. Your graduation. The keys to your first car. Rediscovering these digital keepsakes is like finding a time capsule of your life and those distant memories you don’t often think about. We call them Timesakes.</p><p>Each one arrives sealed inside the icon. Tap the sun and swipe up to open the Timesake.</p>
+   <p>Every so often, something extra special turns up: a video from deep in your past that you’d forgotten was even on your phone. Rediscovering these digital keepsakes is like finding a time capsule of your life. We call them Timesakes.</p><p>Tap the sun and swipe up along the sun’s line to open the Timesake.</p>
    <div class="row"><button class="btn ghost" id="tsAuto">Open it for me</button><button class="btn ghost" id="tsReset" hidden>Seal it again</button></div>
   </div>
   <div class="cardWrap">
@@ -211,8 +211,8 @@
  <div class="stage"><div class="split">
   <div>
    <h2>Share with your Inner Circle.</h2>
-   <p>When a moment is too good to keep to yourself, drop it to the five people who matter most. It’s better than texting: a texted video leaves a second copy in Messages forever, quietly filling your storage. Drops tidy themselves away after 30 days, and you can always replay them.</p>
-   <p>Comment on drops together. No trolls, no bots, just the people you love. Every drop travels through your own iCloud, straight to them.</p>
+   <p>When a moment is too good to keep to yourself, drop it to the five people who matter most. It’s better than texting: a texted video leaves a second copy in your Messages app forever, quietly filling your phone’s storage. “Drops” tidy themselves away after 30 days, and you can always replay them.</p>
+   <p>Comment on Drops together. No trolls, no bots, just the people you love. Every drop travels through your own iCloud, straight to them.</p>
   </div>
   <div class="fig"><svg id="isles" viewBox="-210 -165 420 345" role="img" aria-label="Five floating islands, each with a small house. A glowing video travels from one house to another."></svg></div>
  </div></div>
@@ -221,7 +221,7 @@
 <!-- PROMISES -->
 <section id="promise" aria-label="Privacy">
  <h2>Your videos stay yours.</h2>
- <p>Timesake doesn’t copy, upload or collect your videos. It simply plays the ones already in your Photos library, giving your memories new life.</p>
+ <p>Timesake doesn’t copy, upload or collect your videos. It simply plays the ones already in your iPhone’s Photos library in a new and engaging way.</p>
  <div class="grid" id="promises"></div>
 </section>
 
@@ -251,6 +251,6 @@
 </section>
 <footer><span>© 2026 Christian Bell-Young</span><a href="/privacy/">Privacy</a><a href="/support/">Support</a></footer>
 
-<script src="js/site.js?v=3"></script>
+<script src="js/site.js?v=4"></script>
 </body>
 </html>

@@ -49,7 +49,7 @@ a{color:inherit}
 /* split scenes: copy + object */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(24px,5vw,80px);height:100%;max-width:1240px;margin:0 auto;padding:90px max(5vw,20px) 40px}
 .steps{position:relative;min-height:300px}
-.step{position:absolute;inset:0 0 auto;opacity:0;transform:translateY(16px);transition:opacity .5s,transform .5s}
+.step{position:absolute;inset:0 0 auto;opacity:0;transform:translateY(16px);transition:opacity .75s cubic-bezier(.65,0,.35,1),transform .75s cubic-bezier(.65,0,.35,1)}   /* same time and curve as the phone's .strip, so text and post change together */
 .step.on{opacity:1;transform:none}
 .dots{display:flex;gap:8px;margin-top:28px}
 .dots b{width:8px;height:8px;border-radius:50%;background:rgba(242,232,214,.25);transition:background .3s,width .3s,height .3s}
