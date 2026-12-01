@@ -201,5 +201,7 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
 }
 @media (prefers-reduced-motion:reduce){.step,.strip{transition:none}#cue i,#cue2 i{animation:none}}
 
-/* no double-tap zoom on iPhone and iPad (pinch zoom is stopped in the script) */
-html{touch-action:manipulation}
+/* No browser touch gestures at all on the home page (no double tap, no pinch, no native scroll): every swipe
+   is already handled by the stepped scrolling in site.js. A double tap used to nudge the page a few pixels,
+   playing a few frames of the scroll-driven scenes and leaving it between stops. */
+html{touch-action:none}

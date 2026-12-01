@@ -12,3 +12,5 @@
    user-scalable=no, so pinches are stopped here: Safari's own gesture events, plus any two-finger touch. */
 for(const ev of ['gesturestart','gesturechange','gestureend']) document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+// No double tap: a second tap within 350ms is ignored (except in the form's text boxes).
+{let lastTap=0;document.addEventListener('touchend',e=>{const now=e.timeStamp;if(now-lastTap<350&&!e.target.closest?.('input,textarea,select'))e.preventDefault();lastTap=now;},{passive:false});}
