@@ -7,3 +7,8 @@
   };
   addEventListener('scroll',edge,{passive:true}); addEventListener('resize',edge); edge();
 }
+
+/* No pinch or double-tap zoom on iPhone and iPad (Christian's request, 1 Dec 2026). Safari ignores
+   user-scalable=no, so pinches are stopped here: Safari's own gesture events, plus any two-finger touch. */
+for(const ev of ['gesturestart','gesturechange','gestureend']) document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});

@@ -190,7 +190,7 @@ function playPost(st){
   });
 }
 function feedFrame(){
-  const st=Math.round(progressAt(feed,aimY())*(steps.length-1));
+  const st=Math.min(steps.length-1,Math.floor(progressAt(feed,aimY())*steps.length));
   if(st!==lastStep){$('strip').style.transform=`translateY(${-st*100}%)`;steps.forEach((s,k)=>s.classList.toggle('on',k===st));dots.forEach((d,k)=>d.classList.toggle('on',k===st));playPost(st);lastStep=st;}
 }
 
@@ -353,8 +353,7 @@ function stops(){
   const pinned=(el,ps)=>{const top=el.offsetTop,len=el.offsetHeight-vh;ps.forEach(([p,d,fn,back])=>out.push({y:top+len*p,d,fn,back}));};
   const flow=el=>{const top=el.offsetTop,h=el.offsetHeight;if(h<=vh)out.push({y:top-(vh-h)/2,d:1.1});else{for(let y=top;y<top+h-vh-40;y+=vh*.8)out.push({y,d:1});out.push({y:top+h-vh,d:1});}};
   pinned(hero,[[0,1],[.40,UNZIP_GLIDE,easeSoft,2.4],[1,UNZIP_GLIDE,easeSoft,2.6]]);
-  // first and last stops sit exactly where the feed meets its neighbours, so those slides ease all the way in and out
-  pinned(feed,[[0,1.2],[1/3,.9],[2/3,.9],[1,.9]]);
+  pinned(feed,[[.125,1.2],[.375,.9],[.625,.9],[.875,.9]]);
   pinned($('finite'),[[0,1.1],[1,3.2]]);
   flow($('timesake'));
   pinned($('circle'),[[0,1.1],[1,1.1]]);
@@ -503,3 +502,8 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 }
+
+/* No pinch or double-tap zoom on iPhone and iPad (Christian's request, 1 Dec 2026). Safari ignores
+   user-scalable=no, so pinches are stopped here: Safari's own gesture events, plus any two-finger touch. */
+for(const ev of ['gesturestart','gesturechange','gestureend']) document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
