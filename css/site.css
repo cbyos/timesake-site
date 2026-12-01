@@ -182,8 +182,10 @@ footer a{text-decoration:none}footer a:hover{text-decoration:underline}
   #timesake{padding-bottom:8px}   /* text, card and hint fill one screen (the card is sized to fit by fitPhoneLayouts) */
   #timesake .split{gap:12px}
   #timesake .row{margin-top:20px}
-  /* hints stay on one line even when the card is narrower than them */
-  .hint{white-space:nowrap;margin:10px -200px 0;pointer-events:none}
+  /* hints stay on one line even when the card is narrower than them: the hint spans the screen's width,
+     centred under the card. (It used to hang 200px past the card each side, which made the page wider than
+     the screen, so a double tap on iPhone zoomed out to show it.) */
+  .hint{white-space:nowrap;width:100vw;margin:10px 0 0 calc(50% - 50vw);pointer-events:none}
   .count{font-size:44px;margin-top:10px}
   .dots{margin-top:14px}
   /* promises: a 2 x 2 grid like the desktop row, so all four fit on one screen */
