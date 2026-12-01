@@ -312,9 +312,9 @@ isl+=`<g id="drop"><circle r="16" fill="#FFC46B" filter="url(#glow2)"/><rect x="
 $('isles').innerHTML=isl;
 const byName=n=>people.find(p=>p.n===n);
 function arcPath(A,B){const pts=[];for(let i=0;i<=40;i++){const u=i/40;pts.push(pt(lerp(A.x,B.x,u),lerp(A.y,B.y,u),roofTop+1.2+4.5*Math.sin(Math.PI*u)));}return pts;}
-const legs=[[byName('Mum'),byName('You')],[byName('You'),byName('Sam')]].map(([A,B])=>({pts:arcPath(A,B)}));
+const legs=[[byName('Mum'),byName('You')],[byName('You'),byName('Dad')]].map(([A,B])=>({pts:arcPath(A,B)}));
 // The drops play in time, one per stop (like the feed), not scrubbed by scroll: Mum to You as the slide
-// arrives, You to Sam on the next scroll. Coming back the other way shows the finished drop straight away.
+// arrives, You to Dad on the next scroll. Coming back the other way shows the finished drop straight away.
 const LEG_DUR=1.4;
 let cStage=-2, cAt=0, lastCK='';
 function circleFrame(){
